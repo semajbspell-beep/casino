@@ -27,8 +27,13 @@
 .spot { width: 46px; height: 46px; margin: 4px auto; padding: 0; border-radius: 50%; border: 2px dashed #f6dfae88;
   background: none; color: #f6dfae; font-size: 11px; display: grid; place-items: center; }
 .spot.filled { border-style: solid; background: #0006; font-weight: 700; }
-.seat.me .who { color: #f2c14e; font-weight: 700; }
-.who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.total { min-height: 18px; margin-top: 2px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.plates { display: flex; margin: 8px -8px 0; padding: 0 10px; }
+.plates div { flex: 1; min-width: 0; text-align: center; }
+.plate { display: inline-block; max-width: calc(100% - 3px); padding: 4px 4px 3px; border-radius: 5px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font: 700 11px Georgia, serif; color: #f6dfae; background: #241610;
+  border: 1px solid #c9974f; box-shadow: 0 3px 6px #0008; }
+.plate.me { color: #241610; background: linear-gradient(#ffe3a3, #d9a441); border-color: #ffe9bd; box-shadow: 0 0 10px #f2c14eaa; }
 .result { font-weight: 700; }
 .timer { height: 6px; margin: 12px 0 8px; border-radius: 3px; background: #0005; overflow: hidden; }
 .timer i { display: block; height: 100%; width: 0; background: #f2c14e; }
@@ -44,3 +49,14 @@
   background: #000e; text-align: center; z-index: 9; }
 .table[role="button"] { cursor: pointer; }
 #back { padding: 8px; margin-bottom: 8px; font-size: 14px; }
+/* Tight spacing so the buttons stay on screen under the full-size header. */
+header:has(~ main #table:not([hidden])) { margin-bottom: 6px; }
+.felt { padding: 6px 4px 8px; }
+.message { margin: 4px 0 0; }
+.rules { margin-bottom: 2px; }
+.seats { min-height: 148px; }
+.plates { margin-top: 5px; }
+.timer { margin: 6px 0 2px; }
+.clock { min-height: 18px; font-size: 14px; }
+.row-buttons button { margin-bottom: 8px; padding: 12px 4px; }
+.amount { margin-bottom: 4px; font-size: 20px; }

@@ -98,18 +98,18 @@
     const s = state;
     if (!p) {
       const label = s.you < 0 ? "Sit" : "Open";
-      return `<div class="seat"><button class="spot" data-sit="${i}"${s.you < 0 ? "" : " disabled"}>${label}</button><div class="who">&nbsp;</div></div>`;
+      return `<div class="seat"><button class="spot" data-sit="${i}"${s.you < 0 ? "" : " disabled"}>${label}</button></div>`;
     }
     const hands = p.hands.map((hand, h) => {
       const active = s.phase === "turns" && s.turn.seat === i && s.turn.hand === h;
       const result = hand.result ? `<div class="result later ${hand.paid > hand.bet ? "up" : hand.paid ? "" : "down"}">${hand.result}</div>` : "";
       return `<div class="hand${active ? " active" : ""}"><div class="cards">${hand.cards.map(cardHtml).join("")}</div>
-        ${result}</div>`;
+        <div class="total">${hand.cards.length > 1 ? handTotal(hand.cards) : ""}</div>${result}</div>`;
     }).join("");
     const insured = p.insurance ? `<div>Ins. ${fmt(p.insurance)}</div>` : "";
     const wagered = p.hands.length ? p.hands.reduce((sum, hand) => sum + hand.bet, 0) : p.bet;
     return `<div class="seat${i === s.you ? " me" : ""}">${hands}${insured}
-      <div class="spot filled">${wagered ? fmt(wagered) : "-"}</div><div class="who">${p.name}</div></div>`;
+      <div class="spot filled">${wagered ? fmt(wagered) : "-"}</div></div>`;
   }
 
   // Draws a new update and returns how long its animation takes.
@@ -131,6 +131,8 @@
         <div class="rules">Blackjack pays 3 to 2. Dealer stands on all 17s. Insurance pays 2 to 1.</div>
         <div class="seats">${s.seats.map(seatHtml).join("")}</div>
       </div>
+      <div class="plates">${s.seats.map((p, i) =>
+        `<div>${p ? `<span class="plate${i === s.you ? " me" : ""}">${p.name}</span>` : ""}</div>`).join("")}</div>
       <div class="timer" id="timer"><i></i></div><div class="clock" id="clock"></div>
       <div id="controls"></div>`;
 
@@ -152,6 +154,7 @@
     const cards = [...$("table").querySelectorAll("[data-id]")];
     const extra = new Set(s.dealer.slice(2).map((card) => String(card.id)));
     let time = 0;
+    const landed = new Map(); // card id -> when it arrives
 
     const move = (el, from, delay, duration) => {
       const to = el.getBoundingClientRect();
@@ -167,6 +170,7 @@
       move(el, shoe, time, 320);
       // Face-up cards turn over as they land. The hole card stays down until revealed.
       if (el.dataset.id !== holeId && !el.firstElementChild.classList.contains("down")) flip(el, time + 100);
+      landed.set(el.dataset.id, time + 320);
       time += step;
     };
 
@@ -206,7 +210,13 @@
     }
     if (!quiet) for (const el of cards.filter((el) => !before.has(el.dataset.id) && extra.has(el.dataset.id))) deal(el, 600);
 
-    // Keep totals and results hidden until the cards have landed.
+    const hidden = (el, duration) => el.animate([{ opacity: 0 }, { opacity: 0 }], { duration, fill: "backwards" });
+    $("table").querySelectorAll(".total").forEach((el) => {
+      const wait = Math.max(0, ...[...el.parentElement.querySelectorAll("[data-id]")].map((card) => landed.get(card.dataset.id) || 0));
+      if (wait) hidden(el, wait);
+    });
+
+    // Keep the dealer's total and the results hidden until every card has landed.
     $("table").querySelectorAll(".later").forEach((el) => el.animate(
       [{ opacity: 0 }, { opacity: 0 }], { duration: time, fill: "backwards" }));
     return time;
