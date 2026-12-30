@@ -134,7 +134,11 @@ body.compact #bankroll { padding: 3px 10px; }
 .diamond.red { background: #c4222b; }
 .diamond.black { background: #161616; }
 .cell.held { background: #f2c14e66; }
-.cell.hit { background: #f2c14ecc; animation: flash .6s steps(2) 5; }
+/* A slow pulse. Only opacity changes, which phones can animate smoothly. */
+.cell.hit::after { content: ""; position: absolute; inset: 0; background: #f2c14e55; box-shadow: inset 0 0 8px #ffe3a3, 0 0 12px 3px #f2c14e;
+  pointer-events: none; opacity: 0; animation: glow 1.4s ease-in-out infinite; will-change: opacity; }
+.cell.hit { z-index: 1; }
+@keyframes glow { 50% { opacity: 1; } }
 #chips { position: absolute; inset: 0; pointer-events: none; }
 #hint { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: #000e;
   color: #f2c14e; font-size: 14px; font-weight: 700; pointer-events: none; }
