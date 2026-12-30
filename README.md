@@ -14,5 +14,6 @@ Private play-money casino for friends.
 
 ## Tests
     node test/rules.mjs   # rare blackjack cases
+    node test/dice.mjs    # dice rules
     node test/edge.mjs    # house edge by simulation
     node test/table.mjs   # live hands, needs `npm run dev` running

@@ -6,11 +6,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "ACCOUNTS", "class_name": "Accounts" },
-      { "name": "TABLES", "class_name": "Table" }
+      { "name": "TABLES", "class_name": "Table" },
+      { "name": "DICE", "class_name": "DiceTable" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Accounts"] },
-    { "tag": "v2", "new_sqlite_classes": ["Table"] }
+    { "tag": "v2", "new_sqlite_classes": ["Table"] },
+    { "tag": "v3", "new_sqlite_classes": ["DiceTable"] }
   ]
 }

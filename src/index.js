@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { SEATS, VIP_ENTRY } from "./table.js";
 export { Table } from "./table.js";
+import { DICE_SEATS } from "./dice.js";
+export { DiceTable } from "./dice.js";
 
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5;
@@ -20,10 +22,10 @@ const WINS_BOARD_SIZE = 3;
 
 const TABLES = [
   { id: "blackjack", name: "Blackjack", game: "blackjack", seats: SEATS, open: true },
+  { id: "dice", name: "Dice", game: "dice", seats: DICE_SEATS, open: true },
   { id: "vip", name: "Blackjack VIP", game: "blackjack", seats: SEATS, open: true },
   { id: "holdem", name: "Texas Hold'em", game: "holdem" },
   { id: "crash", name: "Rocket Crash", game: "crash" },
-  { id: "dice", name: "Dice", game: "dice" },
 ];
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -219,7 +221,7 @@ export default {
       return json({ ...user, tables });
     }
 
-    const socket = pathname.match(/^\/api\/table\/(blackjack|vip)$/);
+    const socket = pathname.match(/^\/api\/table\/(blackjack|vip|dice)$/);
     if (request.method === "GET" && socket) {
       if (request.headers.get("Origin") !== origin) return json({ error: "Blocked." }, 403);
       const user = token && (await accounts.whoami(token));
@@ -227,7 +229,8 @@ export default {
       const headers = new Headers(request.headers);
       headers.set("X-Player", user.name);
       headers.set("X-Table", socket[1]);
-      return env.TABLES.get(env.TABLES.idFromName(socket[1])).fetch(new Request(request, { headers }));
+      const tables = socket[1] === "dice" ? env.DICE : env.TABLES;
+      return tables.get(tables.idFromName(socket[1])).fetch(new Request(request, { headers }));
     }
 
     if (request.method === "GET" && pathname === "/api/leaderboard") {

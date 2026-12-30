@@ -133,11 +133,17 @@
       count.textContent = table.seats ? `${table.players}/${table.seats} seats`
         : table.players + (table.players === 1 ? " player" : " players");
       box.innerHTML = `<svg class="art" viewBox="0 0 100 100" aria-hidden="true">${ART[table.game] || ""}</svg>`;
+      if (!table.open) {
+        const soon = document.createElement("span");
+        soon.className = "soon";
+        soon.textContent = "(coming soon)";
+        name.append(soon);
+      }
       box.append(name, count);
       if (table.open) {
         box.setAttribute("role", "button");
         box.tabIndex = 0;
-        box.onclick = () => window.openTable(table.id);
+        box.onclick = () => (table.game === "dice" ? window.openDice() : window.openTable(table.id));
       }
       return box;
     }));
@@ -233,5 +239,6 @@
   loadLobby().catch(() => show("login"));
 </script>
 <script src="/table.js"></script>
+<script src="/dice.js"></script>
 </body>
 </html>

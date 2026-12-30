@@ -73,3 +73,27 @@ header:has(~ main #table:not([hidden])) { margin-bottom: 6px; }
 .choices button { margin: 0; }
 .choices { gap: 6px; }
 .choices button { min-height: 56px; }
+
+/* Dice */
+.felt.dice-felt { height: 300px; padding: 0; border-radius: 120px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dice-felt.swipe { touch-action: none; cursor: grab; border-color: #c9974f; }
+.dice-felt #back { top: 6px; left: 50%; transform: translateX(-50%); }
+.dice-text { position: absolute; left: 8px; right: 8px; top: 27%; text-align: center; color: #f6dfae; font-weight: 600; pointer-events: none; }
+#detail { font-size: 13px; font-weight: 400; color: #cfe8dc; min-height: 18px; }
+.dice-felt .dice-spot { position: absolute; transform: translate(-50%, -50%); width: auto; max-width: 30%; margin: 0; z-index: 1; }
+.dice-felt .plate.active { outline: 2px solid #fff; outline-offset: 2px; }
+.dice-felt .dice-spot.open { padding: 6px 12px; border-radius: 999px; border: 2px dashed #f6dfae88; background: none;
+  color: #f6dfae; font-size: 12px; }
+#dice { position: absolute; left: calc(50% - 45px); top: calc(50% - 20px); display: flex; gap: 10px; pointer-events: none; z-index: 2; }
+.die { width: 40px; height: 40px; perspective: 300px; }
+.cube { position: relative; width: 40px; height: 40px; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+.side { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 5px; border-radius: 7px;
+  background: #fbf6ea; border: 1px solid #b9ac90; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.side i.pip { width: 7px; height: 7px; border-radius: 50%; background: #1c1c1c; place-self: center; }
+.s1 { transform: translateZ(20px); }
+.s2 { transform: rotateY(90deg) translateZ(20px); }
+.s3 { transform: rotateX(90deg) translateZ(20px); }
+.s4 { transform: rotateX(-90deg) translateZ(20px); }
+.s5 { transform: rotateY(-90deg) translateZ(20px); }
+.s6 { transform: rotateY(180deg) translateZ(20px); }
+.soon { display: block; font-size: 13px; }
