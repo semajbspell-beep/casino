@@ -51,6 +51,7 @@ export class Accounts extends DurableObject {
 
   async signup(name, pin) {
     const key = name.toLowerCase();
+    if (key === "house") return { error: "That username is taken." };
     const salt = randomHex(16);
     const hash = await hashPin(pin, salt);
     // Check after hashing so two signups cannot both claim a name.
@@ -83,9 +84,11 @@ export class Accounts extends DurableObject {
   }
 
   // Weekly profit stays 0 until games can change it.
+  // The house is listed too; its profit is what players lose in house games.
   leaderboard() {
-    return this.sql.exec("SELECT name FROM users ORDER BY name_key").toArray()
+    const players = this.sql.exec("SELECT name FROM users WHERE name_key != 'house' ORDER BY name_key").toArray()
       .map((u) => ({ name: u.name, profit: 0 }));
+    return [...players, { name: "House", profit: 0 }];
   }
 
   logout(token) {
