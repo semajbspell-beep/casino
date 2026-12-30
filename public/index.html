@@ -17,7 +17,7 @@
   .table { display: flex; justify-content: space-between; align-items: center; min-height: 84px;
     padding: 0 20px; margin-bottom: 12px; border-radius: 14px; background: linear-gradient(135deg, #1f7050, #154b36);
     position: relative; overflow: hidden; border: 1px solid #f2c14e55; box-shadow: 0 8px 18px #0008, inset 0 1px 0 #fff2; }
-  .table .art { position: absolute; left: 42%; top: 50%; width: 110px; height: 110px; transform: translateY(-50%) rotate(-10deg);
+  .table .art { position: absolute; left: 44%; top: 50%; width: 82px; height: 82px; transform: translateY(-50%);
     opacity: .16; fill: #fff; pointer-events: none; }
   .table strong, .table span { position: relative; text-shadow: 0 1px 3px #000a; }
   .table strong { font-size: 20px; }
@@ -35,10 +35,10 @@
     background: linear-gradient(#000b, #0000 45%, #0000 75%, #0f3d2e), url("/den.svg") center / cover; }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px;
     max-width: 440px; margin: 0 auto; padding-top: 14px; text-shadow: 0 1px 4px #000; }
-  h1 { font: 700 18px Georgia, serif; color: #f6dfae; margin: 0; white-space: nowrap; }
-  h1 span { font-weight: 400; font-size: 13px; }
+  h1 { font: 700 16px Georgia, serif; color: #f6dfae; margin: 0; white-space: nowrap; }
+  h1 span { font-weight: 400; font-size: 11px; }
   #account { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  #who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  #who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
   #bankroll { padding: 6px 12px; border-radius: 999px; background: #000b; color: #f2c14e;
     font-weight: 700; font-variant-numeric: tabular-nums; }
   #error { color: #ffb4a8; min-height: 22px; }
@@ -57,7 +57,7 @@
 </header>
 <main>
   <form id="login" hidden>
-    <input id="name" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+    <input id="name" placeholder="Username" maxlength="16" autocomplete="username" autocapitalize="none" autocorrect="off" required>
     <input id="pin" type="password" inputmode="numeric" placeholder="PIN (4 to 6 digits)" autocomplete="current-password" required>
     <input id="invite" placeholder="Invite code" autocapitalize="none" autocorrect="off" hidden>
     <button id="submit">Log in</button>
@@ -85,11 +85,16 @@
     `<g transform="translate(${x} ${y}) rotate(${turn})"><rect x="-23" y="-23" width="46" height="46" rx="9" fill="none" stroke="#fff" stroke-width="4"/>${
       pips.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="4.5"/>`).join("")}</g>`;
   const ART = {
-    blackjack: card(36, 52, -14, '<text y="11" text-anchor="middle" font-size="32" font-weight="700">A</text>') +
+    blackjack: card(34, 52, -14, '<text y="11" text-anchor="middle" font-size="32" font-weight="700">A</text>') +
       card(66, 50, 12, `<path d="${spade}"/>`),
-    holdem: card(24, 56, -24, "") + card(40, 48, -8, "") + card(58, 48, 8, "") + card(76, 56, 24, `<path d="${spade}" transform="scale(.6)"/>`),
-    crash: '<path d="M62 12c20 8 26 30 14 52l-28 4-14-14c4-24 12-36 28-42zM58 30a8 8 0 1 0 .1 0zM34 54L18 62l6 14 14-8zM60 70l-2 18 16-10 2-14z" fill-rule="evenodd"/><path d="M32 68L8 94l26-20z"/>',
-    dice: die(32, 58, -16, [[-10, -10], [0, 0], [10, 10]]) + die(70, 40, 14, [[-10, -10], [10, -10], [-10, 10], [10, 10], [0, 0]]),
+    holdem: `<g transform="translate(50 52) scale(.82)">${[-24, -8, 8, 24]
+      .map((turn) => `<g transform="rotate(${turn} 0 60)">${card(0, 0, 0, "")}</g>`).join("")}</g>`,
+    crash: '<g transform="translate(54 46) rotate(40)">' +
+      '<path fill-rule="evenodd" d="M0-44C13-33 17-16 13 18H-13C-17-16-13-33 0-44zM0-21a7 7 0 1 0 .1 0z"/>' +
+      '<path d="M-14 0C-24 7-27 17-25 29L-13 21zM14 0C24 7 27 17 25 29L13 21zM-9 20H9L7 26H-7z"/>' +
+      '<path d="M-7 29C-11 39-4 43 0 53C4 43 11 39 7 29z"/></g>',
+    dice: die(30, 58, -14, [[-11, -11], [11, -11], [0, 0], [-11, 11], [11, 11]]) +
+      die(70, 42, 13, [[-11, -12], [11, -12], [-11, 0], [11, 0], [-11, 12], [11, 12]]),
   };
 
   function show(view) {
@@ -164,6 +169,8 @@
   $("toggle").onclick = () => {
     creating = !creating;
     $("invite").hidden = !creating;
+    $("name").maxLength = creating ? 10 : 16;
+    $("name").placeholder = creating ? "Username (up to 10 characters)" : "Username";
     $("submit").textContent = creating ? "Create account" : "Log in";
     $("toggle").textContent = creating ? "Have an account? Log in" : "New player? Create account";
     $("error").textContent = "";

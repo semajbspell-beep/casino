@@ -162,6 +162,8 @@ export default {
     if (pathname === "/api/signup") {
       if (!env.INVITE_CODE) return json({ error: "Signups are off until INVITE_CODE is set." }, 503);
       if (body.invite !== env.INVITE_CODE) return json({ error: "Wrong invite code." }, 403);
+      // Longer names would not fit in the header. Older accounts can still log in.
+      if (name.length > 10) return json({ error: "Username: 10 characters at most." }, 400);
       result = await accounts.signup(name, pin);
     } else {
       result = await accounts.login(name, pin);
