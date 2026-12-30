@@ -19,6 +19,15 @@
     padding: 0 20px; margin-bottom: 12px; border-radius: 14px; background: #17583f; }
   .table strong { font-size: 20px; }
   .table span { color: #cfe8dc; }
+  nav { display: flex; gap: 8px; }
+  nav button { background: #17583f; color: #cfe8dc; }
+  nav button[aria-selected="true"] { background: #f2c14e; color: #111; }
+  .row { display: flex; gap: 12px; padding: 14px 16px; margin-bottom: 8px; border-radius: 12px; background: #17583f; }
+  .row.me { outline: 2px solid #f2c14e; }
+  .row .who { flex: 1; }
+  .row .profit { font-variant-numeric: tabular-nums; }
+  .up { color: #7ee2a0; }
+  .down { color: #ffb4a8; }
   #error { color: #ffb4a8; min-height: 22px; }
   [hidden] { display: none !important; }
 </style>
@@ -35,9 +44,13 @@
     <div id="error" role="alert"></div>
   </form>
   <section id="lobby" hidden>
-    <h1>Lobby</h1>
+    <nav role="tablist">
+      <button role="tab" id="tab-tables" aria-selected="true">Lobby</button>
+      <button role="tab" id="tab-board" aria-selected="false">Leaderboard</button>
+    </nav>
     <p id="who"></p>
     <div id="tables"></div>
+    <div id="board" hidden></div>
     <button class="link" id="logout">Log out</button>
   </section>
 </main>
@@ -65,8 +78,46 @@
       box.append(name, count);
       return box;
     }));
+    selectTab("tables");
     show("lobby");
   }
+
+  function selectTab(tab) {
+    for (const key of ["tables", "board"]) {
+      $(key).hidden = key !== tab;
+      $("tab-" + key).setAttribute("aria-selected", key === tab);
+    }
+  }
+
+  function formatProfit(n) {
+    return (n < 0 ? "-" : "+") + Math.abs(n).toLocaleString("en-US");
+  }
+
+  async function loadBoard() {
+    const res = await fetch("/api/leaderboard");
+    if (!res.ok) return show("login");
+    const data = await res.json();
+    const players = data.players.sort((a, b) => b.profit - a.profit);
+    $("board").replaceChildren(...players.map((player) => {
+      // Equal profits share a position.
+      const position = players.findIndex((p) => p.profit === player.profit) + 1;
+      const row = document.createElement("div");
+      row.className = "row" + (player.name === data.name ? " me" : "");
+      const cells = [["rank", position], ["who", player.name], ["profit", formatProfit(player.profit)]];
+      for (const [kind, text] of cells) {
+        const cell = document.createElement("span");
+        cell.className = kind;
+        if (kind === "profit" && player.profit) cell.className += player.profit > 0 ? " up" : " down";
+        cell.textContent = text;
+        row.append(cell);
+      }
+      return row;
+    }));
+    selectTab("board");
+  }
+
+  $("tab-tables").onclick = () => loadLobby();
+  $("tab-board").onclick = () => loadBoard();
 
   $("toggle").onclick = () => {
     creating = !creating;

@@ -82,6 +82,12 @@ export class Accounts extends DurableObject {
     return row ? row.name : null;
   }
 
+  // Weekly profit stays 0 until games can change it.
+  leaderboard() {
+    return this.sql.exec("SELECT name FROM users ORDER BY name_key").toArray()
+      .map((u) => ({ name: u.name, profit: 0 }));
+  }
+
   logout(token) {
     this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
   }
@@ -104,6 +110,12 @@ export default {
       const name = token && (await accounts.whoami(token));
       if (!name) return json({ error: "Not logged in." }, 401);
       return json({ name, tables: TABLES.map((t) => ({ ...t, players: 0 })) });
+    }
+
+    if (request.method === "GET" && pathname === "/api/leaderboard") {
+      const name = token && (await accounts.whoami(token));
+      if (!name) return json({ error: "Not logged in." }, 401);
+      return json({ name, players: await accounts.leaderboard() });
     }
 
     if (request.method !== "POST") return json({ error: "Not found." }, 404);
