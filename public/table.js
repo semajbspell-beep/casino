@@ -104,11 +104,12 @@
       const active = s.phase === "turns" && s.turn.seat === i && s.turn.hand === h;
       const result = hand.result ? `<div class="result later ${hand.paid > hand.bet ? "up" : hand.paid ? "" : "down"}">${hand.result}</div>` : "";
       return `<div class="hand${active ? " active" : ""}"><div class="cards">${hand.cards.map(cardHtml).join("")}</div>
-        <div class="later">${handTotal(hand.cards)} / ${fmt(hand.bet)}</div>${result}</div>`;
+        ${result}</div>`;
     }).join("");
     const insured = p.insurance ? `<div>Ins. ${fmt(p.insurance)}</div>` : "";
+    const wagered = p.hands.length ? p.hands.reduce((sum, hand) => sum + hand.bet, 0) : p.bet;
     return `<div class="seat${i === s.you ? " me" : ""}">${hands}${insured}
-      <div class="spot filled">${p.bet ? fmt(p.bet) : "-"}</div><div class="who">${p.name}</div></div>`;
+      <div class="spot filled">${wagered ? fmt(wagered) : "-"}</div><div class="who">${p.name}</div></div>`;
   }
 
   // Draws a new update and returns how long its animation takes.
@@ -120,7 +121,6 @@
     const s = state;
     const hole = s.dealer[1];
 
-    const range = s.stakes[s.you >= 0 ? s.seats[s.you].stake : tableId === "vip" ? "vip" : "low"];
     $("table").innerHTML = `
       <div class="row-buttons"><button class="quiet" id="back">${s.you >= 0 ? "Stand up and leave" : "Back to lobby"}</button></div>
       <div class="felt"><div class="shoe" id="shoe"></div>
@@ -128,8 +128,7 @@
           <div class="cards${s.dealer.length > 4 ? " many" : ""}">${s.dealer.map(cardHtml).join("")}</div>
           <div class="label later">${s.dealer.length ? handTotal(s.dealer) : ""}</div></div>
         <div class="message" id="message"></div>
-        <div class="rules">Blackjack pays 3 to 2. Dealer stands on all 17s. Insurance pays 2 to 1.
-          <br>${tableId === "vip" ? "VIP " + fmt(range.min) + " to " + fmt(range.max) : "Low 25 to 1,000. High 500 to 10,000."}</div>
+        <div class="rules">Blackjack pays 3 to 2. Dealer stands on all 17s. Insurance pays 2 to 1.</div>
         <div class="seats">${s.seats.map(seatHtml).join("")}</div>
       </div>
       <div class="timer" id="timer"><i></i></div><div class="clock" id="clock"></div>
@@ -254,7 +253,7 @@
     if (!me) {
       if (choosing === null || s.seats[choosing]) return;
       const sit = (stake) => () => { send({ t: "sit", seat: choosing, stake }); choosing = null; };
-      box.append(row(button("Low 25 - 1,000", sit("low")), button("High 500 - 10,000", sit("high"))));
+      box.append(row(button("Low 25/1,000", sit("low")), button("High 500/10,000", sit("high"))));
       return;
     }
 
@@ -301,7 +300,10 @@
     clock.classList.toggle("urgent", urgent);
     clock.textContent = total && left ? `${Math.ceil(left / 1000)}s` : "";
   }
-  setInterval(() => { if (!busy) tick(); }, 200);
+  (function frame() {
+    if (!busy) tick();
+    requestAnimationFrame(frame);
+  })();
 
   // iPhones drop connections in the background, so rejoin on return.
   document.addEventListener("visibilitychange", () => {

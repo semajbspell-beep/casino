@@ -43,6 +43,4 @@
 #toast { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 8px); padding: 12px; border-radius: 12px;
   background: #000e; text-align: center; z-index: 9; }
 .table[role="button"] { cursor: pointer; }
-/* A shorter header at the table keeps the buttons on screen. */
-body.playing header { min-height: calc(env(safe-area-inset-top) + 58px); margin-bottom: 8px; }
-body.playing #back { padding: 8px; margin-bottom: 8px; font-size: 14px; }
+#back { padding: 8px; margin-bottom: 8px; font-size: 14px; }

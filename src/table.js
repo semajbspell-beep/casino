@@ -152,7 +152,7 @@ export class Table extends DurableObject {
       if (s.phase !== "betting" || seat.bet) return "Wait for the next hand.";
       const { min, max } = STAKES[seat.stake];
       if (!Number.isInteger(m.amount) || m.amount < min || m.amount > max) {
-        return `Bet ${min.toLocaleString("en-US")} to ${max.toLocaleString("en-US")}.`;
+        return `Bet ${min.toLocaleString("en-US")}/${max.toLocaleString("en-US")}.`;
       }
       if (!(await this.take(seat, m.amount))) return "Not enough chips.";
       seat.bet = m.amount;
