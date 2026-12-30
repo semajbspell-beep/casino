@@ -8,6 +8,8 @@ const SESSION_DAYS = 30;
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
 const START_BANKROLL = 10000;
+const OWNER = "semaj"; // the only account that can see and change bankrolls
+const MAX_BANKROLL = 1000000000;
 
 // Weeks roll over Monday 12:00am MST (fixed, 07:00 UTC). 1970-01-05 was a Monday.
 const WEEK_ZERO = Date.UTC(1970, 0, 5, 7);
@@ -131,7 +133,8 @@ export class Accounts extends DurableObject {
 
   async signup(name, pin) {
     const key = name.toLowerCase();
-    if (key === "house") return { error: "That username is taken." };
+    // Reserved: the leaderboard's House row, and the owner account that already exists.
+    if (key === "house" || key === OWNER) return { error: "That username is taken." };
     const salt = randomHex(16);
     const hash = await hashPin(pin, salt);
     // Check after hashing so two signups cannot both claim a name.
@@ -191,6 +194,20 @@ export class Accounts extends DurableObject {
       .map((w, i) => ({ ...w, position: i + 1 }));
   }
 
+  // Owner page. The caller must check who is asking.
+  allAccounts() {
+    this.resetIfNewWeek();
+    return this.sql.exec("SELECT name, bankroll, in_play FROM users WHERE name_key != 'house' ORDER BY name_key").toArray();
+  }
+
+  setBankroll(name, amount) {
+    this.resetIfNewWeek();
+    const key = name.toLowerCase();
+    if (!this.find(key)) return { error: "No such account." };
+    this.sql.exec("UPDATE users SET bankroll = ? WHERE name_key = ?", amount, key);
+    return { ok: true };
+  }
+
   logout(token) {
     this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
   }
@@ -201,6 +218,7 @@ function json(body, status = 200, headers = {}) {
 }
 
 const cookie = (token, maxAge) => `session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+const isOwner = (user) => user?.name.toLowerCase() === OWNER;
 const readToken = (request) => (request.headers.get("Cookie") || "").match(/(?:^|;\s*)session=([a-f0-9]{64})/)?.[1];
 
 export default {
@@ -236,7 +254,14 @@ export default {
     if (request.method === "GET" && pathname === "/api/leaderboard") {
       const user = token && (await accounts.whoami(token));
       if (!user) return json({ error: "Not logged in." }, 401);
-      return json({ ...user, players: await accounts.leaderboard(), winners: await accounts.winsBoard() });
+      return json({ ...user, owner: isOwner(user), players: await accounts.leaderboard(), winners: await accounts.winsBoard() });
+    }
+
+    // Everyone else gets the same answer as for a page that does not exist.
+    if (request.method === "GET" && pathname === "/api/admin") {
+      const user = token && (await accounts.whoami(token));
+      if (!isOwner(user)) return json({ error: "Not found." }, 404);
+      return json({ ...user, accounts: await accounts.allAccounts() });
     }
 
     if (request.method !== "POST") return json({ error: "Not found." }, 404);
@@ -245,6 +270,16 @@ export default {
     if (pathname === "/api/logout") {
       if (token) await accounts.logout(token);
       return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
+    }
+
+    if (pathname === "/api/admin/bankroll") {
+      const user = token && (await accounts.whoami(token));
+      if (!isOwner(user)) return json({ error: "Not found." }, 404);
+      const change = await request.json().catch(() => null);
+      const amount = change?.bankroll;
+      if (!Number.isInteger(amount) || amount < 0 || amount > MAX_BANKROLL) return json({ error: "Enter a whole number." }, 400);
+      const result = await accounts.setBankroll(String(change.name), amount);
+      return result.error ? json({ error: result.error }, 404) : json(result);
     }
 
     if (pathname !== "/api/login" && pathname !== "/api/signup") return json({ error: "Not found." }, 404);

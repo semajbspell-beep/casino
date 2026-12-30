@@ -32,6 +32,12 @@
   .row .rank, .row .score { font-variant-numeric: tabular-nums; }
   h2 { font: 700 22px Georgia, serif; color: #f6dfae; margin: 20px 0 2px; }
   .note { margin: 0 0 12px; color: #cfe8dc; font-size: 14px; }
+  .account { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 10px; border-radius: 12px;
+    background: #17583f; }
+  .account .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .account small { display: block; font-size: 12px; color: #cfe8dc; }
+  .account input { width: 120px; margin: 0; padding: 10px; text-align: right; }
+  .account button { width: auto; margin: 0; padding: 10px 14px; }
   .up { color: #7ee2a0; }
   .down { color: #ffb4a8; }
   header { margin: 0 -16px 16px; padding: env(safe-area-inset-top) 16px 0; min-height: 150px;
@@ -75,6 +81,7 @@
     </nav>
     <div id="tables"></div>
     <div id="board" hidden></div>
+    <div id="admin" hidden></div>
     <button class="link" id="logout">Log out</button>
   </section>
   <section id="table" hidden></section>
@@ -152,6 +159,7 @@
   }
 
   function selectTab(tab) {
+    $("admin").hidden = tab !== "admin";
     for (const key of ["tables", "board"]) {
       $(key).hidden = key !== tab;
       $("tab-" + key).setAttribute("aria-selected", key === tab);
@@ -195,8 +203,46 @@
       sections.push(boardSection("Weekly Wins", "Top 3. Most weeks finished in first.", data.winners.map((w) =>
         boardRow(w, data.name, w.wins + (w.wins === 1 ? " win" : " wins"), ""))));
     }
+    // Only the owner gets this button; the server checks again on every request.
+    if (data.owner) {
+      const open = element("button", "", "Manage bankrolls");
+      open.onclick = () => loadAdmin();
+      sections.push(open);
+    }
     $("board").replaceChildren(...sections);
     selectTab("board");
+  }
+
+  async function loadAdmin(message = "") {
+    const res = await fetch("/api/admin");
+    if (!res.ok) return loadBoard();
+    const data = await res.json();
+    showBankroll(data.bankroll);
+    const rows = data.accounts.map((account) => {
+      const row = element("form", "account", "");
+      const who = element("span", "who", account.name);
+      if (account.in_play) who.append(element("small", "", `${account.in_play.toLocaleString("en-US")} in play`));
+      const input = element("input", "", "");
+      input.inputMode = "numeric";
+      input.value = account.bankroll;
+      input.setAttribute("aria-label", `Bankroll for ${account.name}`);
+      row.append(who, input, element("button", "", "Save"));
+      row.onsubmit = async (event) => {
+        event.preventDefault();
+        const text = input.value.replace(/[,\s]/g, "");
+        if (!/^\d+$/.test(text)) return loadAdmin("Enter a whole number.");
+        const saved = await fetch("/api/admin/bankroll", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: account.name, bankroll: Number(text) }),
+        });
+        loadAdmin(saved.ok ? `Saved ${account.name}.` : (await saved.json()).error);
+      };
+      return row;
+    });
+    $("admin").replaceChildren(element("h2", "", "All bankrolls"),
+      element("p", "note", "Changes count on this week's leaderboard."), element("p", "note", message), ...rows);
+    selectTab("admin");
   }
 
   $("tab-tables").onclick = () => loadLobby();
