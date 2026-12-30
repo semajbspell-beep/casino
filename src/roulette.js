@@ -9,6 +9,7 @@ export const MAX_SPIN = 2500; // per player
 const BET_MS = 30000; // starts with the first chip
 const SPIN_MS = 7500; // how long the phones animate the wheel
 const SHOW_MS = 4500;
+const MAX_IDLE = 2; // spins without a bet before a player is removed
 
 function pickNumber() {
   const byte = new Uint8Array(1);
@@ -64,7 +65,9 @@ export class RouletteTable extends DurableObject {
     const free = this.s.seats.indexOf(null);
     if (free < 0) return;
     const { bankroll } = await this.accounts.account(name);
-    this.s.seats[free] = { name, bankroll, history: [], last: [], net: null, leaving: false };
+    // Someone arriving while bets are open is not counted as idle for that spin.
+    this.s.seats[free] = { name, bankroll, history: [], last: [], net: null, leaving: false,
+      accepted: false, idle: 0, fresh: this.s.phase !== "waiting" };
   }
 
   async fetch(request) {
@@ -89,7 +92,7 @@ export class RouletteTable extends DurableObject {
         if (!p) return null;
         const bets = {};
         for (const [spot, amount] of p.history) bets[spot] = (bets[spot] || 0) + amount;
-        return { name: p.name, bankroll: p.bankroll, bets, net: p.net };
+        return { name: p.name, bankroll: p.bankroll, bets, net: p.net, accepted: p.accepted };
       }),
     };
   }
@@ -103,10 +106,10 @@ export class RouletteTable extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) this.send(ws);
   }
 
-  tell(name, message) {
+  tell(name, message, t = "error") {
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.deserializeAttachment().name !== name) continue;
-      try { ws.send(JSON.stringify({ t: "error", message })); } catch { /* closed */ }
+      try { ws.send(JSON.stringify({ t, message })); } catch { /* closed */ }
     }
   }
 
@@ -129,12 +132,18 @@ export class RouletteTable extends DurableObject {
     if (!elsewhere) await this.run(() => this.leave(name));
   }
 
+  // Everyone seated has pressed Accept. Players who have left are not waited for.
+  agreed() {
+    return this.s.phase === "betting" && this.s.seats.every((p) => !p || p.leaving || p.accepted);
+  }
+
   // A player with chips down keeps the seat until the spin is paid.
-  leave(name) {
+  async leave(name) {
     const at = this.seatOf(name);
     if (at < 0) return;
     if (this.s.seats[at].history.length && this.s.phase === "betting") this.s.seats[at].leaving = true;
     else this.s.seats[at] = null;
+    if (this.agreed()) await this.spin();
   }
 
   async handle(name, m) {
@@ -142,9 +151,15 @@ export class RouletteTable extends DurableObject {
     if (m.t === "leave") return this.leave(name);
     const seat = s.seats[this.seatOf(name)];
     if (!seat) return "The table is full.";
-    if (!["chip", "undo", "clear", "redo"].includes(m.t)) return;
+    if (!["chip", "undo", "clear", "redo", "accept"].includes(m.t)) return;
     if (s.phase === "spinning") return "No more bets.";
 
+    if (m.t === "accept") {
+      if (s.phase !== "betting") return;
+      seat.accepted = true;
+      if (this.agreed()) await this.spin();
+      return;
+    }
     if (m.t === "chip") {
       if (!BETS.has(m.spot) || !CHIPS.includes(m.amount)) return "That bet is not on the table.";
       return this.place(seat, [[m.spot, m.amount]]);
@@ -156,9 +171,13 @@ export class RouletteTable extends DurableObject {
     const back = m.t === "undo" ? seat.history.splice(-1) : seat.history.splice(0);
     const amount = back.reduce((sum, [, chip]) => sum + chip, 0);
     if (!amount) return;
+    seat.accepted = false; // changing your chips takes back your Accept
     seat.bankroll = (await this.accounts.settle(name, amount, amount, s.week, false)).bankroll;
     // With no chips left anywhere, the table goes back to waiting.
-    if (!s.seats.some((p) => p?.history.length)) Object.assign(s, { phase: "waiting", deadline: 0 });
+    if (!s.seats.some((p) => p?.history.length)) {
+      for (const p of s.seats) if (p) p.accepted = false;
+      Object.assign(s, { phase: "waiting", deadline: 0 });
+    }
   }
 
   async place(seat, chips) {
@@ -170,6 +189,7 @@ export class RouletteTable extends DurableObject {
     if (!result.ok) return "Not enough chips.";
     s.week = result.week;
     seat.history.push(...chips.map(([spot, chip]) => [spot, chip]));
+    seat.accepted = false;
     if (s.phase === "waiting") {
       for (const p of s.seats) if (p) p.net = null;
       Object.assign(s, { phase: "betting", number: null, deadline: Date.now() + BET_MS });
@@ -184,7 +204,11 @@ export class RouletteTable extends DurableObject {
     const s = this.s;
     const number = this.spinNumber();
     for (const p of s.seats) {
-      if (!p?.history.length) continue;
+      if (!p) continue;
+      if (p.history.length) p.idle = 0;
+      else if (!p.fresh) p.idle++;
+      p.fresh = false;
+      if (!p.history.length) continue;
       const stake = total(p);
       const back = p.history.reduce((sum, [spot, amount]) => sum + returns(spot, amount, number), 0);
       p.bankroll = (await this.accounts.settle(p.name, stake, back, s.week, true)).bankroll;
@@ -203,7 +227,10 @@ export class RouletteTable extends DurableObject {
         if (p.history.length) p.last = p.history;
         p.history = [];
         p.net = null;
-        if (p.leaving) s.seats[i] = null;
+        p.accepted = false;
+        p.fresh = false;
+        if (p.idle >= MAX_IDLE && !p.leaving) this.tell(p.name, "Removed after 2 spins without a bet.", "kick");
+        if (p.leaving || p.idle >= MAX_IDLE) s.seats[i] = null;
       }
       Object.assign(s, { phase: "waiting", deadline: 0 });
     });

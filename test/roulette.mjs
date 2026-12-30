@@ -71,12 +71,32 @@ async function make(names, start = 10000) {
   await act("x", { t: "redo" });
   check(money.x === before - 175, "redo cannot double up");
   await act("x", { t: "leave" });
-  check(t.count() === 2, "a leaver keeps the seat until the spin");
+  check(t.count() === 2 && t.s.phase === "betting", "a leaver keeps the seat until the spin");
   await timeout(); await timeout();
-  check(t.count() === 1, "then the seat is freed");
+  check(t.count() === 1 && t.seatOf("x") < 0, "then the leaver is freed; one idle spin does not remove the other");
 }
 {
   const { t } = await make(["a", "b", "c", "d", "e", "f"]);
   check(t.count() === 5 && t.seatOf("f") < 0, "five seats; a sixth player watches");
+}
+{
+  const { t, act, timeout } = await make(["x", "y"]);
+  await act("y", { t: "accept" });
+  check(t.s.phase === "waiting", "accept does nothing before a bet");
+  await act("x", { t: "chip", spot: "red", amount: 25 });
+  await act("x", { t: "accept" });
+  check(t.s.phase === "betting", "waits for the player without a bet too");
+  await act("x", { t: "chip", spot: "red", amount: 25 });
+  await act("y", { t: "accept" });
+  check(t.s.phase === "betting", "a new chip takes back your accept");
+  await act("x", { t: "accept" });
+  check(t.s.phase === "spinning", "spins as soon as everyone accepts");
+  await timeout();
+  check(t.count() === 2 && !t.s.seats[0].accepted, "one spin without a bet is allowed");
+  await act("x", { t: "chip", spot: "red", amount: 25 });
+  await timeout();
+  check(t.s.phase === "spinning", "the clock still spins without accepts");
+  await timeout();
+  check(t.count() === 1 && t.seatOf("y") < 0, "removed after two spins without a bet");
 }
 rmSync(dir, { recursive: true, force: true });

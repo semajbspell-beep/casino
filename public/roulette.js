@@ -37,6 +37,7 @@ function connect() {
     if (mine !== generation) return;
     const message = JSON.parse(event.data);
     if (message.t === "error") return toast(message.message);
+    if (message.t === "kick") { toast(message.message); return exit(); }
     message.at = performance.now();
     draw(message);
   };
@@ -113,9 +114,9 @@ function build() {
     <div class="tray" id="tray">${CHIPS.map((d) =>
       `<button class="stack" data-chip="${d}"><span class="pile"></span><span class="chip c${d}">${short(d)}</span><small></small></button>`).join("")}</div>
     <div class="row-buttons rl-actions">
-      <button class="quiet" id="undo">Undo</button><button class="quiet" id="redo">Redo</button><button class="quiet" id="clear">Clear</button></div>`;
+      <button class="quiet" id="undo">Undo</button><button class="quiet" id="redo">Redo</button><button class="quiet" id="clear">Clear</button><button id="accept">Accept</button></div>`;
   $("back").onclick = () => { send({ t: "leave" }); exit(); };
-  for (const action of ["undo", "redo", "clear"]) $(action).onclick = () => send({ t: action });
+  for (const action of ["undo", "redo", "clear", "accept"]) $(action).onclick = () => send({ t: action });
   $("tray").querySelectorAll("[data-chip]").forEach((button) => {
     button.onclick = () => { chip = Number(button.dataset.chip); tray(); };
   });
@@ -232,6 +233,7 @@ function players() {
     el.className = `rl-player${p ? "" : " vacant"}`;
     el.dataset.seat = i;
     el.style.setProperty("--seat", COLORS[i]);
+    if (p?.accepted && s.phase === "betting") el.classList.add("ready");
     el.innerHTML = p ? "<b></b><span></span>" : "<span>Open</span>";
     if (p) { el.firstElementChild.textContent = p.name; el.lastElementChild.textContent = fmt(Math.floor(p.bankroll)); }
     return el;
@@ -349,6 +351,10 @@ function words() {
   const open = !spinning && s.phase !== "spinning" && Boolean(mine);
   $("undo").disabled = $("clear").disabled = !(open && owed(mine));
   $("redo").disabled = !(open && s.redo);
+  const betting = open && s.phase === "betting";
+  const waiting = s.seats.filter((p) => p && !p.accepted).length;
+  $("accept").disabled = !betting || mine.accepted;
+  $("accept").textContent = betting && mine.accepted ? `Waiting ${waiting}` : "Accept";
 }
 
 function draw(update) {
