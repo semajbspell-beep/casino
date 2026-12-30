@@ -11,6 +11,13 @@ const START_BANKROLL = 10000;
 const WEEK_ZERO = Date.UTC(1970, 0, 5, 7);
 const weekNumber = (now = Date.now()) => Math.floor((now - WEEK_ZERO) / (7 * 86400000));
 
+// The app launched in the week of Monday 2026-12-28. The Weekly Wins board stays
+// hidden until the 4th reset after that: Monday 2027-01-25, 12:00am MST.
+const LAUNCH_WEEK = weekNumber(Date.UTC(2026, 11, 28, 7));
+const WINS_BOARD_RESETS = 4;
+const BANKROLL_BOARD_SIZE = 15;
+const WINS_BOARD_SIZE = 3;
+
 const TABLES = [
   { id: "blackjack", name: "Blackjack", game: "blackjack", seats: SEATS, open: true },
   { id: "vip", name: "Blackjack VIP", game: "blackjack", seats: SEATS, open: true },
@@ -44,6 +51,9 @@ export class Accounts extends DurableObject {
         token TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS house (week INTEGER PRIMARY KEY, profit REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS counts (id TEXT PRIMARY KEY, players INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS weekly_wins (
+        week INTEGER NOT NULL, name_key TEXT NOT NULL, profit REAL NOT NULL,
+        PRIMARY KEY (week, name_key));
     `);
     // Add newer columns to accounts that already exist.
     const columns = this.sql.exec("PRAGMA table_info(users)").toArray().map((c) => c.name);
@@ -55,8 +65,18 @@ export class Accounts extends DurableObject {
     add("week", 0);
   }
 
+  // Runs on the first request of a new week. Games must call this before changing a bankroll.
   resetIfNewWeek() {
     const week = weekNumber();
+    // Save who won the finished week before bankrolls are wiped. Only a profit can win,
+    // the house cannot, and players tied for first each get the win.
+    this.sql.exec(`
+      INSERT OR IGNORE INTO weekly_wins (week, name_key, profit)
+      SELECT week, name_key, profit FROM (
+        SELECT week, name_key, bankroll + in_play - ? AS profit,
+          MAX(bankroll + in_play - ?) OVER (PARTITION BY week) AS best
+        FROM users WHERE week != ? AND week != 0 AND name_key != 'house')
+      WHERE profit = best AND profit > 0`, START_BANKROLL, START_BANKROLL, week);
     this.sql.exec("UPDATE users SET bankroll = ?, in_play = 0, week = ? WHERE week != ?", START_BANKROLL, week, week);
   }
 
@@ -150,7 +170,23 @@ export class Accounts extends DurableObject {
       .toArray()
       .map((u) => ({ name: u.name, profit: u.bankroll + u.in_play - START_BANKROLL }));
     const house = this.sql.exec("SELECT profit FROM house WHERE week = ?", weekNumber()).toArray()[0];
-    return [...players, { name: "House", profit: house?.profit ?? 0 }];
+    const ranked = [...players, { name: "House", profit: house?.profit ?? 0 }].sort((a, b) => b.profit - a.profit);
+    // Equal profits share a position. The house is extra and does not use up a player's spot.
+    let shown = 0;
+    return ranked
+      .map((p) => ({ ...p, position: ranked.findIndex((q) => q.profit === p.profit) + 1 }))
+      .filter((p) => p.name === "House" || ++shown <= BANKROLL_BOARD_SIZE);
+  }
+
+  // Null until the 4th reset. Equal wins are split by total profit from the winning weeks.
+  winsBoard() {
+    this.resetIfNewWeek();
+    if (weekNumber() - LAUNCH_WEEK < WINS_BOARD_RESETS) return null;
+    return this.sql.exec(`
+      SELECT users.name, COUNT(*) AS wins FROM weekly_wins JOIN users USING (name_key)
+      GROUP BY name_key ORDER BY wins DESC, SUM(weekly_wins.profit) DESC, name_key LIMIT ?`, WINS_BOARD_SIZE)
+      .toArray()
+      .map((w, i) => ({ ...w, position: i + 1 }));
   }
 
   logout(token) {
@@ -197,7 +233,7 @@ export default {
     if (request.method === "GET" && pathname === "/api/leaderboard") {
       const user = token && (await accounts.whoami(token));
       if (!user) return json({ error: "Not logged in." }, 401);
-      return json({ ...user, players: await accounts.leaderboard() });
+      return json({ ...user, players: await accounts.leaderboard(), winners: await accounts.winsBoard() });
     }
 
     if (request.method !== "POST") return json({ error: "Not found." }, 404);
