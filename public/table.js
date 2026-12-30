@@ -122,8 +122,8 @@
     const hole = s.dealer[1];
 
     $("table").innerHTML = `
-      <div class="row-buttons"><button class="quiet" id="back">${s.you >= 0 ? "Stand up and leave" : "Back to lobby"}</button></div>
       <div class="felt"><div class="shoe" id="shoe"></div>
+        <button id="back">${s.you >= 0 ? "Leave" : "Lobby"}</button>
         <div class="dealer"><div class="label">Dealer</div>
           <div class="cards${s.dealer.length > 4 ? " many" : ""}">${s.dealer.map(cardHtml).join("")}</div>
           <div class="label later">${s.dealer.length ? handTotal(s.dealer) : ""}</div></div>
@@ -254,6 +254,17 @@
     return el;
   }
 
+  // Big answer tiles, two to a row. Each choice keeps its own color.
+  const TONES = { Hit: "green", Stand: "red", Double: "gold", Split: "blue", "No thanks": "red" };
+
+  function choices(...buttons) {
+    const el = document.createElement("div");
+    el.className = "choices";
+    for (const b of buttons) b.className = TONES[b.textContent] || "green";
+    el.append(...buttons);
+    return el;
+  }
+
   function controls() {
     const box = $("controls");
     if (!box || !state) return;
@@ -281,9 +292,9 @@
         row(button("Minimum", () => set(min), true),
           button("Place bet", () => { lastBet[me.stake] = amount; send({ t: "bet", amount }); })));
     } else if (s.phase === "insurance" && me.bet && me.insurance === null) {
-      box.append(row(
+      box.append(choices(
         button(`Insure for ${fmt(me.bet / 2)}`, () => send({ t: "insurance", take: true })),
-        button("No thanks", () => send({ t: "insurance", take: false }), true)));
+        button("No thanks", () => send({ t: "insurance", take: false }))));
     } else if (s.phase === "turns" && s.turn.seat === s.you) {
       const hand = me.hands[s.turn.hand];
       const act = (a) => () => { box.querySelectorAll("button").forEach((b) => { b.disabled = true; }); send({ t: "action", a }); };
@@ -292,7 +303,7 @@
       if (two && affordable) buttons.push(button("Double", act("double")));
       const value = (card) => Math.min((card.c % 13) + 1, 10);
       if (two && affordable && me.hands.length < 4 && value(hand.cards[0]) === value(hand.cards[1])) buttons.push(button("Split", act("split")));
-      box.append(row(...buttons));
+      box.append(choices(...buttons));
     }
   }
 
