@@ -254,13 +254,10 @@
     return el;
   }
 
-  // Big answer tiles, two to a row. Each choice keeps its own color.
-  const TONES = { Hit: "green", Stand: "red", Double: "gold", Split: "blue", "No thanks": "red" };
-
+  // Big answer tiles, two to a row.
   function choices(...buttons) {
     const el = document.createElement("div");
     el.className = "choices";
-    for (const b of buttons) b.className = TONES[b.textContent] || "green";
     el.append(...buttons);
     return el;
   }
@@ -294,7 +291,7 @@
     } else if (s.phase === "insurance" && me.bet && me.insurance === null) {
       box.append(choices(
         button(`Insure for ${fmt(me.bet / 2)}`, () => send({ t: "insurance", take: true })),
-        button("No thanks", () => send({ t: "insurance", take: false }))));
+        button("No thanks", () => send({ t: "insurance", take: false }), true)));
     } else if (s.phase === "turns" && s.turn.seat === s.you) {
       const hand = me.hands[s.turn.hand];
       const act = (a) => () => { box.querySelectorAll("button").forEach((b) => { b.disabled = true; }); send({ t: "action", a }); };
