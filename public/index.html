@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Casino">
-<title>Casino</title>
+<meta name="apple-mobile-web-app-title" content="The Den">
+<title>The Den | Private Casino</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0f3d2e; color: #fff; font: 17px -apple-system, system-ui, sans-serif;
-    padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+    padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); }
   main { max-width: 440px; margin: 0 auto; }
-  h1 { font-size: 26px; margin: 0 0 20px; }
   input, button { font: inherit; width: 100%; padding: 14px; border-radius: 12px; border: 0; margin-bottom: 12px; }
   button { background: #f2c14e; color: #111; font-weight: 600; }
   button.link { background: none; color: #cfe8dc; font-weight: 400; }
   .table { display: flex; justify-content: space-between; align-items: center; min-height: 84px;
-    padding: 0 20px; margin-bottom: 12px; border-radius: 14px; background: #17583f; }
+    padding: 0 20px; margin-bottom: 12px; border-radius: 14px; background: linear-gradient(135deg, #1f7050, #154b36);
+    position: relative; overflow: hidden; border: 1px solid #f2c14e55; box-shadow: 0 8px 18px #0008, inset 0 1px 0 #fff2; }
+  .table .art { position: absolute; left: 42%; top: 50%; width: 110px; height: 110px; transform: translateY(-50%) rotate(-10deg);
+    opacity: .16; fill: #fff; pointer-events: none; }
+  .table strong, .table span { position: relative; text-shadow: 0 1px 3px #000a; }
   .table strong { font-size: 20px; }
   .table span { color: #cfe8dc; }
   nav { display: flex; gap: 8px; }
@@ -28,19 +31,32 @@
   .row .profit { font-variant-numeric: tabular-nums; }
   .up { color: #7ee2a0; }
   .down { color: #ffb4a8; }
-  header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0;
-    padding: 8px 0; margin-bottom: 12px; background: #0f3d2e; }
-  header h1 { margin: 0; }
-  #bankroll { padding: 8px 14px; border-radius: 999px; background: #000a; color: #f2c14e;
+  header { margin: 0 -16px 16px; padding: env(safe-area-inset-top) 16px 0; min-height: 150px;
+    background: linear-gradient(#000b, #0000 45%, #0000 75%, #0f3d2e), url("/den.svg") center / cover; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    max-width: 440px; margin: 0 auto; padding-top: 14px; text-shadow: 0 1px 4px #000; }
+  h1 { font: 700 18px Georgia, serif; color: #f6dfae; margin: 0; white-space: nowrap; }
+  h1 span { font-weight: 400; font-size: 13px; }
+  #account { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  #bankroll { padding: 6px 12px; border-radius: 999px; background: #000b; color: #f2c14e;
     font-weight: 700; font-variant-numeric: tabular-nums; }
   #error { color: #ffb4a8; min-height: 22px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
+<header>
+  <div class="bar">
+    <h1>The Den <span>| Private Casino</span></h1>
+    <div id="account" hidden>
+      <span id="who"></span>
+      <span id="bankroll" aria-label="Your bankroll"></span>
+    </div>
+  </div>
+</header>
 <main>
   <form id="login" hidden>
-    <h1>Casino</h1>
     <input id="name" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
     <input id="pin" type="password" inputmode="numeric" placeholder="PIN (4 to 6 digits)" autocomplete="current-password" required>
     <input id="invite" placeholder="Invite code" autocapitalize="none" autocorrect="off" hidden>
@@ -49,15 +65,10 @@
     <div id="error" role="alert"></div>
   </form>
   <section id="lobby" hidden>
-    <header>
-      <h1>Casino</h1>
-      <span id="bankroll" aria-label="Your bankroll"></span>
-    </header>
     <nav role="tablist">
       <button role="tab" id="tab-tables" aria-selected="true">Lobby</button>
       <button role="tab" id="tab-board" aria-selected="false">Leaderboard</button>
     </nav>
-    <p id="who"></p>
     <div id="tables"></div>
     <div id="board" hidden></div>
     <button class="link" id="logout">Log out</button>
@@ -67,9 +78,24 @@
   const $ = (id) => document.getElementById(id);
   let creating = false;
 
+  const spade = "M0-18C6-8 18-4 18 6c0 9-11 11-15 4l3 12h-12l3-12c-4 7-15 5-15-4C-18-4-6-8 0-18z";
+  const card = (x, y, turn, mark) =>
+    `<g transform="translate(${x} ${y}) rotate(${turn})"><rect x="-22" y="-32" width="44" height="64" rx="6" fill="none" stroke="#fff" stroke-width="4"/>${mark}</g>`;
+  const die = (x, y, turn, pips) =>
+    `<g transform="translate(${x} ${y}) rotate(${turn})"><rect x="-23" y="-23" width="46" height="46" rx="9" fill="none" stroke="#fff" stroke-width="4"/>${
+      pips.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="4.5"/>`).join("")}</g>`;
+  const ART = {
+    blackjack: card(36, 52, -14, '<text y="11" text-anchor="middle" font-size="32" font-weight="700">A</text>') +
+      card(66, 50, 12, `<path d="${spade}"/>`),
+    holdem: card(24, 56, -24, "") + card(40, 48, -8, "") + card(58, 48, 8, "") + card(76, 56, 24, `<path d="${spade}" transform="scale(.6)"/>`),
+    crash: '<path d="M62 12c20 8 26 30 14 52l-28 4-14-14c4-24 12-36 28-42zM58 30a8 8 0 1 0 .1 0zM34 54L18 62l6 14 14-8zM60 70l-2 18 16-10 2-14z" fill-rule="evenodd"/><path d="M32 68L8 94l26-20z"/>',
+    dice: die(32, 58, -16, [[-10, -10], [0, 0], [10, 10]]) + die(70, 40, 14, [[-10, -10], [10, -10], [-10, 10], [10, 10], [0, 0]]),
+  };
+
   function show(view) {
     $("login").hidden = view !== "login";
     $("lobby").hidden = view !== "lobby";
+    $("account").hidden = view !== "lobby";
   }
 
   function showBankroll(amount) {
@@ -80,7 +106,7 @@
     const res = await fetch("/api/lobby");
     if (!res.ok) return show("login");
     const data = await res.json();
-    $("who").textContent = "Playing as " + data.name;
+    $("who").textContent = data.name;
     showBankroll(data.bankroll);
     $("tables").replaceChildren(...data.tables.map((table) => {
       const box = document.createElement("div");
@@ -89,6 +115,7 @@
       box.className = "table";
       name.textContent = table.name;
       count.textContent = table.players + (table.players === 1 ? " player" : " players");
+      box.innerHTML = `<svg class="art" viewBox="0 0 100 100" aria-hidden="true">${ART[table.id] || ""}</svg>`;
       box.append(name, count);
       return box;
     }));
