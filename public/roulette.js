@@ -333,7 +333,10 @@ function spin(number, instant) {
   ball.animate([0, 0.6, 0.72, 0.79, 0.86, 0.91, 1].map((offset, i) =>
     ({ offset, transform: `translateY(${[-28, -28, -2, -14, 0, -5, 0][i]}px)` })), { duration: SPIN_MS - 500 });
   // The wheel grows over the board while it spins.
-  const grow = `translateY(${wheel.offsetHeight * 0.95}px) scale(2.5)`;
+  // As wide as the screen allows, up to 3.75 times, and centered on it.
+  const box = wheel.getBoundingClientRect();
+  const size = Math.min(3.75, (window.innerWidth - 6) / box.width);
+  const grow = `translateY(${window.innerHeight / 2 - (box.top + box.height / 2)}px) scale(${size})`;
   wheel.animate([{ transform: "none" }, { transform: grow, offset: 0.08 }, { transform: grow, offset: 0.93 }, { transform: "none" }],
     { duration: SPIN_MS, easing: "ease-in-out" });
 }
