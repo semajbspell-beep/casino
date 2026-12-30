@@ -3,6 +3,11 @@ import { DurableObject } from "cloudflare:workers";
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
+const START_BANKROLL = 10000;
+
+// Weeks roll over Monday 12:00am MST (fixed, 07:00 UTC). 1970-01-05 was a Monday.
+const WEEK_ZERO = Date.UTC(1970, 0, 5, 7);
+const weekNumber = (now = Date.now()) => Math.floor((now - WEEK_ZERO) / (7 * 86400000));
 
 // Player counts stay at 0 until the live tables are built.
 const TABLES = [
@@ -36,6 +41,19 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires INTEGER NOT NULL);
     `);
+    // Add newer columns to accounts that already exist.
+    const columns = this.sql.exec("PRAGMA table_info(users)").toArray().map((c) => c.name);
+    const add = (name, fallback) => {
+      if (!columns.includes(name)) this.sql.exec(`ALTER TABLE users ADD COLUMN ${name} INTEGER NOT NULL DEFAULT ${fallback}`);
+    };
+    add("bankroll", START_BANKROLL);
+    add("in_play", 0); // chips currently bet; already taken out of bankroll
+    add("week", 0);
+  }
+
+  resetIfNewWeek() {
+    const week = weekNumber();
+    this.sql.exec("UPDATE users SET bankroll = ?, in_play = 0, week = ? WHERE week != ?", START_BANKROLL, week, week);
   }
 
   find(key) {
@@ -76,18 +94,21 @@ export class Accounts extends DurableObject {
   }
 
   whoami(token) {
+    this.resetIfNewWeek();
     const row = this.sql.exec(
-      "SELECT users.name FROM sessions JOIN users USING (name_key) WHERE token = ? AND expires > ?",
+      "SELECT users.name, users.bankroll FROM sessions JOIN users USING (name_key) WHERE token = ? AND expires > ?",
       token, Date.now(),
     ).toArray()[0];
-    return row ? row.name : null;
+    return row || null;
   }
 
-  // Weekly profit stays 0 until games can change it.
   // The house is listed too; its profit is what players lose in house games.
   leaderboard() {
-    const players = this.sql.exec("SELECT name FROM users WHERE name_key != 'house' ORDER BY name_key").toArray()
-      .map((u) => ({ name: u.name, profit: 0 }));
+    this.resetIfNewWeek();
+    // Chips still on a table count toward profit until the hand is decided.
+    const players = this.sql.exec("SELECT name, bankroll, in_play FROM users WHERE name_key != 'house' ORDER BY name_key")
+      .toArray()
+      .map((u) => ({ name: u.name, profit: u.bankroll + u.in_play - START_BANKROLL }));
     return [...players, { name: "House", profit: 0 }];
   }
 
@@ -110,15 +131,15 @@ export default {
     const token = readToken(request);
 
     if (request.method === "GET" && pathname === "/api/lobby") {
-      const name = token && (await accounts.whoami(token));
-      if (!name) return json({ error: "Not logged in." }, 401);
-      return json({ name, tables: TABLES.map((t) => ({ ...t, players: 0 })) });
+      const user = token && (await accounts.whoami(token));
+      if (!user) return json({ error: "Not logged in." }, 401);
+      return json({ ...user, tables: TABLES.map((t) => ({ ...t, players: 0 })) });
     }
 
     if (request.method === "GET" && pathname === "/api/leaderboard") {
-      const name = token && (await accounts.whoami(token));
-      if (!name) return json({ error: "Not logged in." }, 401);
-      return json({ name, players: await accounts.leaderboard() });
+      const user = token && (await accounts.whoami(token));
+      if (!user) return json({ error: "Not logged in." }, 401);
+      return json({ ...user, players: await accounts.leaderboard() });
     }
 
     if (request.method !== "POST") return json({ error: "Not found." }, 404);
