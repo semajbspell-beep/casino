@@ -49,6 +49,10 @@
     <div id="error" role="alert"></div>
   </form>
   <section id="lobby" hidden>
+    <header>
+      <h1>Casino</h1>
+      <span id="bankroll" aria-label="Your bankroll"></span>
+    </header>
     <nav role="tablist">
       <button role="tab" id="tab-tables" aria-selected="true">Lobby</button>
       <button role="tab" id="tab-board" aria-selected="false">Leaderboard</button>
@@ -68,11 +72,16 @@
     $("lobby").hidden = view !== "lobby";
   }
 
+  function showBankroll(amount) {
+    $("bankroll").textContent = amount.toLocaleString("en-US");
+  }
+
   async function loadLobby() {
     const res = await fetch("/api/lobby");
     if (!res.ok) return show("login");
     const data = await res.json();
     $("who").textContent = "Playing as " + data.name;
+    showBankroll(data.bankroll);
     $("tables").replaceChildren(...data.tables.map((table) => {
       const box = document.createElement("div");
       const name = document.createElement("strong");
@@ -102,6 +111,7 @@
     const res = await fetch("/api/leaderboard");
     if (!res.ok) return show("login");
     const data = await res.json();
+    showBankroll(data.bankroll);
     const players = data.players.sort((a, b) => b.profit - a.profit);
     $("board").replaceChildren(...players.map((player) => {
       // Equal profits share a position.
