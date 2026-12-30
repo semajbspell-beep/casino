@@ -8,12 +8,14 @@
     "bindings": [
       { "name": "ACCOUNTS", "class_name": "Accounts" },
       { "name": "TABLES", "class_name": "Table" },
-      { "name": "DICE", "class_name": "DiceTable" }
+      { "name": "DICE", "class_name": "DiceTable" },
+      { "name": "ROULETTE", "class_name": "RouletteTable" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Accounts"] },
     { "tag": "v2", "new_sqlite_classes": ["Table"] },
-    { "tag": "v3", "new_sqlite_classes": ["DiceTable"] }
+    { "tag": "v3", "new_sqlite_classes": ["DiceTable"] },
+    { "tag": "v4", "new_sqlite_classes": ["RouletteTable"] }
   ]
 }

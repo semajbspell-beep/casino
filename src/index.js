@@ -3,6 +3,8 @@ import { SEATS, VIP_ENTRY } from "./table.js";
 export { Table } from "./table.js";
 import { DICE_SEATS } from "./dice.js";
 export { DiceTable } from "./dice.js";
+import { ROULETTE_SEATS } from "./roulette.js";
+export { RouletteTable } from "./roulette.js";
 
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5;
@@ -25,9 +27,9 @@ const WINS_BOARD_SIZE = 3;
 const TABLES = [
   { id: "blackjack", name: "Blackjack", game: "blackjack", seats: SEATS, open: true },
   { id: "dice", name: "Dice", game: "dice", seats: DICE_SEATS, open: true },
+  { id: "roulette", name: "Roulette", game: "roulette", seats: ROULETTE_SEATS, open: true },
   { id: "vip", name: "Blackjack VIP", game: "blackjack", seats: SEATS, open: true },
   { id: "holdem", name: "Texas Hold'em", game: "holdem" },
-  { id: "crash", name: "Rocket Crash", game: "crash" },
 ];
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -247,7 +249,7 @@ export default {
       return json({ ...user, tables });
     }
 
-    const socket = pathname.match(/^\/api\/table\/(blackjack|vip|dice)$/);
+    const socket = pathname.match(/^\/api\/table\/(blackjack|vip|dice|roulette)$/);
     if (request.method === "GET" && socket) {
       if (request.headers.get("Origin") !== origin) return json({ error: "Blocked." }, 403);
       const user = token && (await accounts.whoami(token));
@@ -255,7 +257,7 @@ export default {
       const headers = new Headers(request.headers);
       headers.set("X-Player", user.name);
       headers.set("X-Table", socket[1]);
-      const tables = socket[1] === "dice" ? env.DICE : env.TABLES;
+      const tables = socket[1] === "dice" ? env.DICE : socket[1] === "roulette" ? env.ROULETTE : env.TABLES;
       return tables.get(tables.idFromName(socket[1])).fetch(new Request(request, { headers }));
     }
 

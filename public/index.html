@@ -105,10 +105,8 @@
       card(66, 50, 12, `<path d="${spade}"/>`),
     holdem: `<g transform="translate(50 52) scale(.82)">${[-24, -8, 8, 24]
       .map((turn) => `<g transform="rotate(${turn} 0 60)">${card(0, 0, 0, "")}</g>`).join("")}</g>`,
-    crash: '<g transform="translate(54 46) rotate(40)">' +
-      '<path fill-rule="evenodd" d="M0-44C13-33 17-16 13 18H-13C-17-16-13-33 0-44zM0-21a7 7 0 1 0 .1 0z"/>' +
-      '<path d="M-14 0C-24 7-27 17-25 29L-13 21zM14 0C24 7 27 17 25 29L13 21zM-9 20H9L7 26H-7z"/>' +
-      '<path d="M-7 29C-11 39-4 43 0 53C4 43 11 39 7 29z"/></g>',
+    roulette: '<g fill="none" stroke="#fff" stroke-width="4"><circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="24"/>' +
+      '<path d="M50 10V26M50 74V90M10 50H26M74 50H90M22 22l11 11M67 67l11 11M78 22L67 33M33 67L22 78M38 50H62M50 38V62"/></g>',
     dice: die(30, 58, -14, [[-11, -11], [11, -11], [0, 0], [-11, 11], [11, 11]]) +
       die(70, 42, 13, [[-11, -12], [11, -12], [-11, 0], [11, 0], [-11, 12], [11, 12]]),
   };
@@ -118,6 +116,7 @@
     $("lobby").hidden = view !== "lobby";
     $("account").hidden = view === "login";
     $("table").hidden = view !== "table";
+    if (view !== "table") document.body.classList.remove("compact");
   }
 
   window.showView = show;
@@ -153,7 +152,8 @@
       if (table.open) {
         box.setAttribute("role", "button");
         box.tabIndex = 0;
-        box.onclick = () => (table.game === "dice" ? window.openDice() : window.openTable(table.id));
+        box.onclick = () => (table.game === "dice" ? window.openDice()
+          : table.game === "roulette" ? window.openRoulette() : window.openTable(table.id));
       }
       return box;
     }));
@@ -289,5 +289,6 @@
 </script>
 <script src="/table.js"></script>
 <script src="/dice.js"></script>
+<script type="module" src="/roulette.js"></script>
 </body>
 </html>
