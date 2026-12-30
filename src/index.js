@@ -227,6 +227,14 @@ export default {
     const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName("main"));
     const token = readToken(request);
 
+    // Link previews need the full address of the picture, whatever domain the app is on.
+    if (pathname === "/") {
+      const page = await env.ASSETS.fetch(request);
+      return new HTMLRewriter()
+        .on('meta[property="og:image"]', { element: (el) => el.setAttribute("content", origin + "/preview.png") })
+        .transform(page);
+    }
+
     if (request.method === "GET" && pathname === "/api/lobby") {
       const user = token && (await accounts.whoami(token));
       if (!user) return json({ error: "Not logged in." }, 401);
