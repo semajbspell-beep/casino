@@ -10,6 +10,7 @@ const BET_MS = 30000; // starts with the first chip
 const SPIN_MS = 7500; // how long the phones animate the wheel
 const SHOW_MS = 4500;
 const MAX_IDLE = 2; // spins without a bet before a player is removed
+const MAX_HISTORY = 500;
 
 function pickNumber() {
   const byte = new Uint8Array(1);
@@ -18,7 +19,7 @@ function pickNumber() {
 }
 
 const total = (p) => p.history.reduce((sum, [, amount]) => sum + amount, 0);
-const empty = () => ({ seats: Array(ROULETTE_SEATS).fill(null), phase: "waiting", deadline: 0, week: 0, round: 0, number: null });
+const empty = () => ({ seats: Array(ROULETTE_SEATS).fill(null), phase: "waiting", deadline: 0, week: 0, round: 0, number: null, numbers: [], totals: {} });
 
 export class RouletteTable extends DurableObject {
   constructor(ctx, env) {
@@ -65,6 +66,8 @@ export class RouletteTable extends DurableObject {
     const free = this.s.seats.indexOf(null);
     if (free < 0) return;
     const { bankroll } = await this.accounts.account(name);
+    // A new session starts when someone sits down at an empty table.
+    if (!this.count()) Object.assign(this.s, { numbers: [], totals: {} });
     // Someone arriving while bets are open is not counted as idle for that spin.
     this.s.seats[free] = { name, bankroll, history: [], last: [], net: null, leaving: false,
       accepted: false, idle: 0, fresh: this.s.phase !== "waiting" };
@@ -87,6 +90,7 @@ export class RouletteTable extends DurableObject {
     return {
       t: "state", you: seat, bankroll: seat >= 0 ? s.seats[seat].bankroll : bankroll,
       phase: s.phase, msLeft: s.deadline ? Math.max(0, s.deadline - Date.now()) : 0, round: s.round, number: s.number, max: MAX_SPIN,
+      numbers: s.numbers || [], total: s.totals?.[you] ?? 0,
       redo: seat >= 0 && !s.seats[seat].history.length && s.seats[seat].last.length > 0,
       seats: s.seats.map((p) => {
         if (!p) return null;
@@ -203,6 +207,8 @@ export class RouletteTable extends DurableObject {
   async spin() {
     const s = this.s;
     const number = this.spinNumber();
+    s.numbers = [...(s.numbers || []), number].slice(-MAX_HISTORY);
+    s.totals ||= {};
     for (const p of s.seats) {
       if (!p) continue;
       if (p.history.length) p.idle = 0;
@@ -213,6 +219,7 @@ export class RouletteTable extends DurableObject {
       const back = p.history.reduce((sum, [spot, amount]) => sum + returns(spot, amount, number), 0);
       p.bankroll = (await this.accounts.settle(p.name, stake, back, s.week, true)).bankroll;
       p.net = back - stake;
+      s.totals[p.name] = (s.totals[p.name] || 0) + p.net; // kept if they leave and come back
     }
     Object.assign(s, { phase: "spinning", number, round: s.round + 1, deadline: Date.now() + SPIN_MS + SHOW_MS });
   }

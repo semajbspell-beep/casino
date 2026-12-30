@@ -54,6 +54,7 @@ function send(message) {
 }
 
 function exit() {
+  $("history")?.remove();
   const ws = socket;
   socket = null;
   reset();
@@ -114,13 +115,43 @@ function build() {
     <div class="tray" id="tray">${CHIPS.map((d) =>
       `<button class="stack" data-chip="${d}"><span class="pile"></span><span class="chip c${d}">${short(d)}</span><small></small></button>`).join("")}</div>
     <div class="row-buttons rl-actions">
-      <button class="quiet" id="undo">Undo</button><button class="quiet" id="redo">Redo</button><button class="quiet" id="clear">Clear</button><button id="accept">Accept</button></div>`;
+      <button class="quiet" id="undo">Undo</button><button class="quiet" id="redo">Redo</button><button class="quiet" id="clear">Clear</button><button id="accept">Accept</button></div>
+    <button class="rl-history" id="open-history">History</button>`;
   $("back").onclick = () => { send({ t: "leave" }); exit(); };
   for (const action of ["undo", "redo", "clear", "accept"]) $(action).onclick = () => send({ t: action });
   $("tray").querySelectorAll("[data-chip]").forEach((button) => {
     button.onclick = () => { chip = Number(button.dataset.chip); tray(); };
   });
+  $("open-history").onclick = openHistory;
   listen($("boardgrid"));
+}
+
+function openHistory() {
+  if (!state || $("history")) return;
+  const el = document.createElement("div");
+  el.id = "history";
+  el.className = "sheet";
+  el.innerHTML = `<div class="sheet-box" role="dialog" aria-label="History">
+    <div class="sheet-head"><b>History</b><button id="close-history" aria-label="Close">\u00d7</button></div>
+    <div class="sheet-total">Your session <span id="session-total"></span></div>
+    <div class="sheet-scroll"><div class="numbers" id="numbers"></div></div></div>`;
+  document.body.append(el);
+  el.onclick = (e) => { if (e.target === el) el.remove(); };
+  $("close-history").onclick = () => el.remove();
+  history();
+}
+
+// Newest first. The spin in progress is left out until the wheel stops.
+function history() {
+  if (!$("history") || !state) return;
+  const mine = state.seats[state.you];
+  const numbers = spinning ? state.numbers.slice(0, -1) : state.numbers;
+  const total = state.total - (spinning ? mine?.net ?? 0 : 0);
+  $("session-total").textContent = `${total < 0 ? "-" : "+"}${fmt(Math.abs(total))}`;
+  $("session-total").className = total > 0 ? "up" : total < 0 ? "down" : "";
+  $("numbers").innerHTML = numbers.length
+    ? [...numbers].reverse().map((n) => `<span class="${tone(n)}">${n}</span>`).join("")
+    : "<p>No spins yet.</p>";
 }
 
 // The bet under a finger: number lines give splits, streets, corners and six lines.
@@ -332,6 +363,7 @@ function landed() {
   chips(null);
   tray();
   words();
+  history();
   if (s.phase !== "spinning") return;
   light([String(s.number), ...[...BETS.values()].filter((b) => !/^\d/.test(b.id) && b.numbers.includes(s.number)).map((b) => b.id)], "hit");
   s.seats.forEach((p, i) => {
@@ -385,6 +417,7 @@ function draw(update) {
   chips(previous && !newSpin ? previous : null);
   tray();
   words();
+  history();
   if (first && s.phase === "spinning") landed();
 }
 

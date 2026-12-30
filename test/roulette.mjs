@@ -99,4 +99,18 @@ async function make(names, start = 10000) {
   await timeout();
   check(t.count() === 1 && t.seatOf("y") < 0, "removed after two spins without a bet");
 }
+{
+  const { t, act, timeout } = await make(["x", "y"]);
+  const spin = async (n) => { t.spinNumber = () => n; await act("x", { t: "chip", spot: "red", amount: 25 }); await act("y", { t: "chip", spot: "black", amount: 25 }); await timeout(); await timeout(); };
+  await spin(1); await spin(2); await spin(3);
+  check(t.view("x").numbers.join() === "1,2,3" && t.view("x").total === 25 && t.view("y").total === -25, "history and session totals");
+  await act("x", { t: "leave" });
+  await t.run(() => t.join("z"));
+  check(t.view("z").numbers.length === 3 && t.view("z").total === 0, "later players see the session history");
+  await t.run(() => t.join("x"));
+  check(t.view("x").total === 25, "a returning player keeps their total");
+  for (const n of ["x", "y", "z"]) await act(n, { t: "leave" });
+  await t.run(() => t.join("z"));
+  check(t.view("z").numbers.length === 0 && t.view("x").total === 0, "an emptied table starts a new session");
+}
 rmSync(dir, { recursive: true, force: true });

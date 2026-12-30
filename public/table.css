@@ -162,3 +162,17 @@ body.compact #bankroll { padding: 3px 10px; }
 .rl-player.ready { box-shadow: 0 0 0 2px #5dee8f; }
 .rl-player.ready b::after { content: " \2713"; color: #5dee8f; }
 .tray { height: 60px; }
+.rl-history { margin: 4px 0 0; padding: 6px; font-size: 14px; border-radius: 10px; background: #0005; color: #f6dfae; }
+.sheet { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #000a; }
+.sheet-box { width: 100%; max-width: 360px; max-height: 70dvh; display: flex; flex-direction: column; border-radius: 16px; background: #154b36; border: 1px solid #c9974f; box-shadow: 0 12px 40px #000c; }
+.sheet-head { position: relative; padding: 12px 16px; text-align: center; font: 700 18px Georgia, serif; color: #f6dfae; }
+.sheet-head button { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; margin: 0; padding: 0; background: none; color: #fff; font-size: 28px; line-height: 1; }
+.sheet-total { padding: 0 16px 10px; text-align: center; border-bottom: 1px solid #f6dfae44; }
+.sheet-total span { font-weight: 800; }
+.sheet-scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px; }
+.numbers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
+.numbers span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-weight: 800; }
+.numbers .red { background: #c4222b; }
+.numbers .black { background: #161616; }
+.numbers .zero { background: #12813f; border: 1px solid #f6dfae; }
+.numbers p { grid-column: 1 / -1; margin: 0; color: #cfe8dc; }
