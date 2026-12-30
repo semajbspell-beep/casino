@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Casino">
+<title>Casino</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f3d2e; color: #fff; font: 17px -apple-system, system-ui, sans-serif;
+    padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  main { max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 20px; }
+  input, button { font: inherit; width: 100%; padding: 14px; border-radius: 12px; border: 0; margin-bottom: 12px; }
+  button { background: #f2c14e; color: #111; font-weight: 600; }
+  button.link { background: none; color: #cfe8dc; font-weight: 400; }
+  .table { display: flex; justify-content: space-between; align-items: center; min-height: 84px;
+    padding: 0 20px; margin-bottom: 12px; border-radius: 14px; background: #17583f; }
+  .table strong { font-size: 20px; }
+  .table span { color: #cfe8dc; }
+  #error { color: #ffb4a8; min-height: 22px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>Casino</h1>
+    <input id="name" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN (4 to 6 digits)" autocomplete="current-password" required>
+    <input id="invite" placeholder="Invite code" autocapitalize="none" autocorrect="off" hidden>
+    <button id="submit">Log in</button>
+    <button type="button" class="link" id="toggle">New player? Create account</button>
+    <div id="error" role="alert"></div>
+  </form>
+  <section id="lobby" hidden>
+    <h1>Lobby</h1>
+    <p id="who"></p>
+    <div id="tables"></div>
+    <button class="link" id="logout">Log out</button>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let creating = false;
+
+  function show(view) {
+    $("login").hidden = view !== "login";
+    $("lobby").hidden = view !== "lobby";
+  }
+
+  async function loadLobby() {
+    const res = await fetch("/api/lobby");
+    if (!res.ok) return show("login");
+    const data = await res.json();
+    $("who").textContent = "Playing as " + data.name;
+    $("tables").replaceChildren(...data.tables.map((table) => {
+      const box = document.createElement("div");
+      const name = document.createElement("strong");
+      const count = document.createElement("span");
+      box.className = "table";
+      name.textContent = table.name;
+      count.textContent = table.players + (table.players === 1 ? " player" : " players");
+      box.append(name, count);
+      return box;
+    }));
+    show("lobby");
+  }
+
+  $("toggle").onclick = () => {
+    creating = !creating;
+    $("invite").hidden = !creating;
+    $("submit").textContent = creating ? "Create account" : "Log in";
+    $("toggle").textContent = creating ? "Have an account? Log in" : "New player? Create account";
+    $("error").textContent = "";
+  };
+
+  $("login").onsubmit = async (event) => {
+    event.preventDefault();
+    $("error").textContent = "";
+    $("submit").disabled = true;
+    try {
+      const res = await fetch(creating ? "/api/signup" : "/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: $("name").value, pin: $("pin").value, invite: $("invite").value.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) $("error").textContent = data.error;
+      else { $("pin").value = ""; await loadLobby(); }
+    } catch {
+      $("error").textContent = "Could not connect. Try again.";
+    }
+    $("submit").disabled = false;
+  };
+
+  $("logout").onclick = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    show("login");
+  };
+
+  loadLobby().catch(() => show("login"));
+</script>
+</body>
+</html>
