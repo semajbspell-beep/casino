@@ -4,7 +4,13 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
   "durable_objects": {
-    "bindings": [{ "name": "ACCOUNTS", "class_name": "Accounts" }]
+    "bindings": [
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "TABLES", "class_name": "Table" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Accounts"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Accounts"] },
+    { "tag": "v2", "new_sqlite_classes": ["Table"] }
+  ]
 }

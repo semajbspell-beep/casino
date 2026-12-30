@@ -11,3 +11,8 @@ Private play-money casino for friends.
     npm install
     echo 'INVITE_CODE=test' > .dev.vars
     npm run dev
+
+## Tests
+    node test/rules.mjs   # rare blackjack cases
+    node test/edge.mjs    # house edge by simulation
+    node test/table.mjs   # live hands, needs `npm run dev` running

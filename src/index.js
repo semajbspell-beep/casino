@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { SEATS, VIP_ENTRY } from "./table.js";
+export { Table } from "./table.js";
 
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5;
@@ -9,12 +11,12 @@ const START_BANKROLL = 10000;
 const WEEK_ZERO = Date.UTC(1970, 0, 5, 7);
 const weekNumber = (now = Date.now()) => Math.floor((now - WEEK_ZERO) / (7 * 86400000));
 
-// Player counts stay at 0 until the live tables are built.
 const TABLES = [
-  { id: "blackjack", name: "Blackjack" },
-  { id: "holdem", name: "Texas Hold'em" },
-  { id: "crash", name: "Rocket Crash" },
-  { id: "dice", name: "Dice" },
+  { id: "blackjack", name: "Blackjack", game: "blackjack", seats: SEATS, open: true },
+  { id: "vip", name: "Blackjack VIP", game: "blackjack", seats: SEATS, open: true },
+  { id: "holdem", name: "Texas Hold'em", game: "holdem" },
+  { id: "crash", name: "Rocket Crash", game: "crash" },
+  { id: "dice", name: "Dice", game: "dice" },
 ];
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -40,6 +42,8 @@ export class Accounts extends DurableObject {
         fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS house (week INTEGER PRIMARY KEY, profit REAL NOT NULL);
+      CREATE TABLE IF NOT EXISTS counts (id TEXT PRIMARY KEY, players INTEGER NOT NULL);
     `);
     // Add newer columns to accounts that already exist.
     const columns = this.sql.exec("PRAGMA table_info(users)").toArray().map((c) => c.name);
@@ -54,6 +58,42 @@ export class Accounts extends DurableObject {
   resetIfNewWeek() {
     const week = weekNumber();
     this.sql.exec("UPDATE users SET bankroll = ?, in_play = 0, week = ? WHERE week != ?", START_BANKROLL, week, week);
+  }
+
+  account(name) {
+    this.resetIfNewWeek();
+    return this.find(name.toLowerCase());
+  }
+
+  // Takes chips out of the bankroll the moment they are bet.
+  bet(name, amount) {
+    const user = this.account(name);
+    if (!(amount > 0) || user.bankroll < amount) return { ok: false, bankroll: user.bankroll };
+    this.sql.exec("UPDATE users SET bankroll = bankroll - ?, in_play = in_play + ? WHERE name_key = ?",
+      amount, amount, user.name_key);
+    return { ok: true, bankroll: user.bankroll - amount, week: weekNumber() };
+  }
+
+  // Ends a bet: "back" is everything returned to the player.
+  settle(name, stake, back, week, played) {
+    const user = this.account(name);
+    // A hand that started before the Monday reset no longer counts.
+    if (week !== weekNumber()) return { bankroll: user.bankroll };
+    this.sql.exec("UPDATE users SET bankroll = bankroll + ?, in_play = in_play - ? WHERE name_key = ?",
+      back, stake, user.name_key);
+    if (played) {
+      this.sql.exec("INSERT INTO house VALUES (?, ?) ON CONFLICT(week) DO UPDATE SET profit = profit + excluded.profit",
+        week, stake - back);
+    }
+    return { bankroll: user.bankroll + back };
+  }
+
+  setCount(id, players) {
+    this.sql.exec("INSERT INTO counts VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET players = excluded.players", id, players);
+  }
+
+  counts() {
+    return Object.fromEntries(this.sql.exec("SELECT * FROM counts").toArray().map((r) => [r.id, r.players]));
   }
 
   find(key) {
@@ -109,7 +149,8 @@ export class Accounts extends DurableObject {
     const players = this.sql.exec("SELECT name, bankroll, in_play FROM users WHERE name_key != 'house' ORDER BY name_key")
       .toArray()
       .map((u) => ({ name: u.name, profit: u.bankroll + u.in_play - START_BANKROLL }));
-    return [...players, { name: "House", profit: 0 }];
+    const house = this.sql.exec("SELECT profit FROM house WHERE week = ?", weekNumber()).toArray()[0];
+    return [...players, { name: "House", profit: house?.profit ?? 0 }];
   }
 
   logout(token) {
@@ -133,7 +174,24 @@ export default {
     if (request.method === "GET" && pathname === "/api/lobby") {
       const user = token && (await accounts.whoami(token));
       if (!user) return json({ error: "Not logged in." }, 401);
-      return json({ ...user, tables: TABLES.map((t) => ({ ...t, players: 0 })) });
+      const counts = await accounts.counts();
+      // VIP shows only at 75,000, or while you are still seated there.
+      const seated = user.bankroll < VIP_ENTRY && counts.vip
+        ? await env.TABLES.get(env.TABLES.idFromName("vip")).isSeated(user.name) : false;
+      const tables = TABLES.filter((t) => t.id !== "vip" || user.bankroll >= VIP_ENTRY || seated)
+        .map((t) => ({ ...t, players: counts[t.id] ?? 0 }));
+      return json({ ...user, tables });
+    }
+
+    const socket = pathname.match(/^\/api\/table\/(blackjack|vip)$/);
+    if (request.method === "GET" && socket) {
+      if (request.headers.get("Origin") !== origin) return json({ error: "Blocked." }, 403);
+      const user = token && (await accounts.whoami(token));
+      if (!user) return json({ error: "Not logged in." }, 401);
+      const headers = new Headers(request.headers);
+      headers.set("X-Player", user.name);
+      headers.set("X-Table", socket[1]);
+      return env.TABLES.get(env.TABLES.idFromName(socket[1])).fetch(new Request(request, { headers }));
     }
 
     if (request.method === "GET" && pathname === "/api/leaderboard") {
