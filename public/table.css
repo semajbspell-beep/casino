@@ -211,3 +211,8 @@ body:has(#table:not([hidden]) .felt.bj) header { margin-bottom: 2px; }
 .felt.bj ~ .clock { margin-bottom: 0; }
 .felt.bj ~ #controls .choices button, .felt.bj ~ #controls .row-buttons button { margin-bottom: 0; }
 .felt.bj ~ #controls .row-buttons { margin-bottom: 4px; }
+/* Strategy prompt: the space is always there, the words only fade through it. */
+#book { height: 20px; margin-top: 2px; line-height: 20px; text-align: center; font-size: 15px; font-weight: 700; white-space: nowrap; opacity: 0; }
+#book.up { color: #7ee2a0; }
+#book.down { color: #ffb4a8; }
+#book + .timer { margin-top: 2px; }

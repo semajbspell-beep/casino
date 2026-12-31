@@ -21,6 +21,7 @@
   function reset() {
     generation++;
     state = null; queue = []; busy = false; amount = 0; choosing = null; revealed = false; peekSeen = null; shuffles = null; note = "";
+    book.textContent = "";
   }
 
   function connect() {
@@ -33,6 +34,7 @@
       if (mine !== generation) return;
       const message = JSON.parse(event.data);
       if (message.t === "error") return toast(message.message);
+      if (message.t === "book") return coach(message);
       message.at = performance.now();
       queue.push(message);
       next();
@@ -55,6 +57,20 @@
     reset();
     ws?.close();
     window.loadLobby();
+  }
+
+  // The strategy prompt has its own space under the table. The same element is put back
+  // after every redraw, so a fade that is under way carries on.
+  const book = document.createElement("div");
+  book.id = "book";
+  book.setAttribute("role", "status");
+
+  function coach({ ok, text }) {
+    book.textContent = text;
+    book.className = ok ? "up" : "down";
+    book.getAnimations().forEach((a) => a.cancel());
+    book.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+      { duration: 2600, easing: "ease" });
   }
 
   function toast(text) {
@@ -139,6 +155,7 @@
         `<div>${p ? `<span class="plate${i === s.you ? " me" : ""}">${p.name}</span>` : ""}</div>`).join("")}</div>
       <div class="timer" id="timer"><i></i></div><div class="clock" id="clock"></div>
       <div id="controls"></div>`;
+    $("timer").before(book);
 
     $("back").onclick = () => { if (state.you >= 0) send({ t: "leave" }); exit(); };
     $("table").querySelectorAll("[data-sit]").forEach((button) => {

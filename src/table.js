@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import * as bj from "./blackjack.js";
+import { bookMove } from "./strategy.js";
 
 export const SEATS = 5;
 export const VIP_ENTRY = 75000;
@@ -101,6 +102,14 @@ export class Table extends DurableObject {
     }
   }
 
+  // Tells only this player how their decision compares with basic strategy.
+  coach(name, ok, text) {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.deserializeAttachment().name !== name) continue;
+      try { ws.send(JSON.stringify({ t: "book", ok, text })); } catch { /* closed */ }
+    }
+  }
+
   isSeated(name) {
     return this.seatOf(name) >= 0;
   }
@@ -166,6 +175,7 @@ export class Table extends DurableObject {
       if (m.take && !(await this.take(seat, seat.bet / 2))) return "Not enough chips.";
       seat.insurance = m.take ? seat.bet / 2 : 0;
       seat.misses = 0;
+      this.coach(name, !m.take, m.take ? "Incorrect: What are you thinking??" : "Correct");
       if (this.insuranceAnswered()) await this.peek(0);
       return;
     }
@@ -174,6 +184,12 @@ export class Table extends DurableObject {
       if (s.phase !== "turns" || s.turn.seat !== at) return "It is not your turn.";
       const hand = seat.hands[s.turn.hand];
       let cards = 1;
+      // Worked out before the hand changes. A move the player cannot afford is not expected.
+      const affordable = seat.bankroll >= hand.bet;
+      const book = bookMove(this.plain(hand).cards, s.dealer[0].c, {
+        canDouble: affordable && bj.canDouble(this.plain(hand)),
+        canSplit: affordable && bj.canSplit(this.plain(hand), seat.hands.length),
+      });
       if (m.a === "hit") {
         hand.cards.push(this.draw());
         if (this.value(hand) >= 21) hand.done = true;
@@ -195,6 +211,8 @@ export class Table extends DurableObject {
         hand.split = true;
       } else return;
       seat.misses = 0;
+      const right = m.a === book;
+      this.coach(name, right, right ? "Correct" : `Incorrect: Book says ${book[0].toUpperCase()}${book.slice(1)}`);
       await this.advance(cards);
     }
   }

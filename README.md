@@ -14,6 +14,7 @@ Private play-money casino for friends.
 
 ## Tests
     node test/rules.mjs   # rare blackjack cases
+    node test/strategy.mjs # the "Book says" prompt
     node test/dice.mjs    # dice rules
     node test/roulette.mjs # roulette bets and payouts
     node test/edge.mjs    # house edge by simulation

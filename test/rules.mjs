@@ -4,7 +4,8 @@ const dir = new URL("./.tmp/", import.meta.url);
 mkdirSync(dir, { recursive: true });
 writeFileSync(new URL("table.mjs", dir), readFileSync(new URL("../src/table.js", import.meta.url), "utf8")
   .replace('import { DurableObject } from "cloudflare:workers";', "class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }")
-  .replace('"./blackjack.js"', '"../../src/blackjack.js"'));
+  .replace('"./blackjack.js"', '"../../src/blackjack.js"')
+  .replace('"./strategy.js"', '"../../src/strategy.js"'));
 const { Table } = await import(new URL("table.mjs", dir));
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) process.exitCode = 1; };
 
