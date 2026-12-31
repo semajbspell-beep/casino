@@ -126,7 +126,7 @@
     const hole = s.dealer[1];
 
     $("table").innerHTML = `
-      <div class="felt"><div class="shoe" id="shoe"></div>
+      <div class="felt bj"><div class="shoe" id="shoe"></div>
         <button id="back">${s.you >= 0 ? "Leave" : "Lobby"}</button>
         <div class="dealer"><div class="label">Dealer</div>
           <div class="cards${s.dealer.length > 4 ? " many" : ""}">${s.dealer.map(cardHtml).join("")}</div>
@@ -309,6 +309,8 @@
       const hand = me.hands[s.turn.hand];
       const act = (a) => () => { box.querySelectorAll("button").forEach((b) => { b.disabled = true; }); send({ t: "action", a }); };
       const buttons = [button("Hit", act("hit")), button("Stand", act("stand"))];
+      buttons[0].className = "hit";
+      buttons[1].className = "stand";
       const two = hand.cards.length === 2, affordable = s.bankroll >= hand.bet;
       if (two && affordable) buttons.push(button("Double", act("double")));
       const value = (card) => Math.min((card.c % 13) + 1, 10);

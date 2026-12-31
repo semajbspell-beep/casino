@@ -180,3 +180,34 @@ body.compact #bankroll { padding: 3px 10px; }
 .numbers .black { background: #161616; }
 .numbers .zero { background: #12813f; border: 1px solid #f6dfae; }
 .numbers p { grid-column: 1 / -1; margin: 0; color: #cfe8dc; }
+
+/* Blackjack: the table and everything on it, about 15% larger. */
+.choices button.hit { background: #26890c; color: #fff; }
+.choices button.stand { background: #d01b37; color: #fff; }
+.felt.bj { padding: 8px 2px 10px; }
+.bj .shoe { width: 44px; height: 57px; }
+.bj .cards { min-height: 57px; }
+.bj .card { width: 39px; height: 55px; }
+.bj .card + .card { margin-left: -21px; }
+.bj .dealer .card { width: 46px; height: 64px; }
+.bj .dealer .card + .card { margin-left: 5px; }
+.bj .dealer .cards.many .card + .card { margin-left: -14px; }
+.bj .face { font-size: 16px; }
+.bj .face b { font-size: 17px; }
+.bj .label { font-size: 14px; }
+.bj .total, .bj #dealer-total { min-height: 20px; margin-top: 3px; font-size: 16px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.bj .message { font-size: 18px; min-height: 25px; }
+.bj .seats { min-height: 156px; }
+.bj .seat { font-size: 14px; }
+.bj .spot { width: 53px; height: 53px; font-size: 13px; }
+.felt.bj #back { font-size: 15px; padding: 8px 13px; }
+/* Win back the extra height from empty space, so the screen still fits without scrolling. */
+body:has(.felt.bj):has(#table:not([hidden])) { padding-bottom: env(safe-area-inset-bottom); }
+body:has(#table:not([hidden]) .felt.bj) header { margin-bottom: 2px; }
+.felt.bj { padding: 5px 2px 6px; }
+.bj .seats { min-height: 148px; }
+.bj .rules { margin-bottom: 0; }
+.felt.bj ~ .plates { margin-top: 3px; }
+.felt.bj ~ .clock { margin-bottom: 0; }
+.felt.bj ~ #controls .choices button, .felt.bj ~ #controls .row-buttons button { margin-bottom: 0; }
+.felt.bj ~ #controls .row-buttons { margin-bottom: 4px; }
