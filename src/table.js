@@ -15,7 +15,7 @@ const INSURANCE_MS = 15000;
 const MAX_MISSES = 3; // timeouts in a row before a player is removed
 // Time the phones need to animate, added on top of the player's clock.
 const CARD_MS = 350;
-const DEALER_CARD_MS = 600;
+const DEALER_CARD_MS = 720;
 const PEEK_MS = 2000;
 
 const empty = () => ({

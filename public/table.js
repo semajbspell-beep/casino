@@ -84,14 +84,18 @@
     return `<div class="card" data-id="${card.id}"><div class="inner${card.c === null ? " down" : ""}">${face || '<div class="face"></div>'}<div class="back"></div></div></div>`;
   };
 
-  function handTotal(cards) {
+  // A soft hand shows both counts (7/17) until it is finished.
+  function handTotal(cards, done) {
     let sum = 0, ace = false;
     for (const { c } of cards) {
       if (c === null) continue;
       sum += Math.min((c % 13) + 1, 10);
       if (c % 13 === 0) ace = true;
     }
-    return ace && sum <= 11 ? sum + 10 : sum;
+    if (!sum) return "";
+    if (!ace || sum > 11) return String(sum);
+    const high = sum + 10;
+    return done || high === 21 ? String(high) : `${sum}/${high}`;
   }
 
   function seatHtml(p, i) {
@@ -104,7 +108,7 @@
       const active = s.phase === "turns" && s.turn.seat === i && s.turn.hand === h;
       const result = hand.result ? `<div class="result later ${hand.paid > hand.bet ? "up" : hand.paid ? "" : "down"}">${hand.result}</div>` : "";
       return `<div class="hand${active ? " active" : ""}"><div class="cards">${hand.cards.map(cardHtml).join("")}</div>
-        <div class="total">${hand.cards.length > 1 ? handTotal(hand.cards) : ""}</div>${result}</div>`;
+        <div class="total" data-hand="${i}-${h}">${handTotal(hand.cards, hand.done || s.phase === "payout")}</div>${result}</div>`;
     }).join("");
     const insured = p.insurance ? `<div>Ins. ${fmt(p.insurance)}</div>` : "";
     const wagered = p.hands.length ? p.hands.reduce((sum, hand) => sum + hand.bet, 0) : p.bet;
@@ -126,7 +130,7 @@
         <button id="back">${s.you >= 0 ? "Leave" : "Lobby"}</button>
         <div class="dealer"><div class="label">Dealer</div>
           <div class="cards${s.dealer.length > 4 ? " many" : ""}">${s.dealer.map(cardHtml).join("")}</div>
-          <div class="label later">${s.dealer.length ? handTotal(s.dealer) : ""}</div></div>
+          <div class="label" id="dealer-total">${handTotal(s.dealer, s.phase === "payout")}</div></div>
         <div class="message" id="message"></div>
         <div class="rules">Blackjack pays 3 to 2. Dealer stands on all 17s. Insurance pays 2 to 1.</div>
         <div class="seats">${s.seats.map(seatHtml).join("")}</div>
@@ -166,11 +170,11 @@
     };
     const flip = (el, delay) => el.firstElementChild.animate(
       [{ transform: "rotateY(180deg)" }, { transform: "rotateY(0deg)" }], { delay, duration: 450, fill: "backwards" });
-    const deal = (el, step) => {
-      move(el, shoe, time, 320);
+    const deal = (el, step, travel = 320) => {
+      move(el, shoe, time, travel);
       // Face-up cards turn over as they land. The hole card stays down until revealed.
       if (el.dataset.id !== holeId && !el.firstElementChild.classList.contains("down")) flip(el, time + 100);
-      landed.set(el.dataset.id, time + 320);
+      landed.set(el.dataset.id, time + travel);
       time += step;
     };
 
@@ -203,20 +207,29 @@
       say(`Dealer checks the ${s.peek.up} for blackjack...`, start);
       say(s.peek.blackjack ? "Dealer has blackjack" : "No blackjack", start + 1800);
       time += 2000;
-      if (reveal) { flip(holeEl, time); time += 600; }
+      if (reveal) { flip(holeEl, time); landed.set(holeId, time + 300); time += 720; }
     } else if (!quiet && reveal && holeEl) {
       flip(holeEl, time);
-      time += 600;
+      landed.set(holeId, time + 300);
+      time += 720;
     }
-    if (!quiet) for (const el of cards.filter((el) => !before.has(el.dataset.id) && extra.has(el.dataset.id))) deal(el, 600);
+    if (!quiet) for (const el of cards.filter((el) => !before.has(el.dataset.id) && extra.has(el.dataset.id))) deal(el, 720, 384); // the dealer's own draws, unhurried
 
-    const hidden = (el, duration) => el.animate([{ opacity: 0 }, { opacity: 0 }], { duration, fill: "backwards" });
-    $("table").querySelectorAll(".total").forEach((el) => {
-      const wait = Math.max(0, ...[...el.parentElement.querySelectorAll("[data-id]")].map((card) => landed.get(card.dataset.id) || 0));
-      if (wait) hidden(el, wait);
-    });
+    // Each total counts up as its cards arrive.
+    const count = (el, hand, done) => {
+      const at = (card) => landed.get(String(card.id)) || 0;
+      const sofar = (when) => hand.filter((card) => at(card) <= when);
+      const times = [...new Set(hand.map(at))].filter(Boolean).sort((x, y) => x - y);
+      if (!el || !times.length) return;
+      const show = (when) => { el.textContent = handTotal(sofar(when), done && sofar(when).length === hand.length); };
+      show(0);
+      for (const when of times) setTimeout(() => show(when), when);
+    };
+    s.seats.forEach((p, i) => p?.hands.forEach((hand, h) =>
+      count($("table").querySelector(`[data-hand="${i}-${h}"]`), hand.cards, hand.done || s.phase === "payout")));
+    count($("dealer-total"), s.dealer, s.phase === "payout");
 
-    // Keep the dealer's total and the results hidden until every card has landed.
+    // Keep the results hidden until every card has landed.
     $("table").querySelectorAll(".later").forEach((el) => el.animate(
       [{ opacity: 0 }, { opacity: 0 }], { duration: time, fill: "backwards" }));
     return time;
