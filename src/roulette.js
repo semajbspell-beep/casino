@@ -57,6 +57,15 @@ export class RouletteTable extends DurableObject {
     return this.s.seats.findIndex((p) => p?.name === name);
   }
 
+  isSeated(name) {
+    return this.seatOf(name) >= 0;
+  }
+
+  // Drops a deleted player's session total, so a reused name starts clean.
+  forget(name) {
+    return this.run(() => { delete this.s.totals?.[name]; });
+  }
+
   // Nobody picks a seat: you get the first free one.
   async join(name) {
     if (this.seatOf(name) >= 0) {

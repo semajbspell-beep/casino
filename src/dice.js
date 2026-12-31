@@ -68,6 +68,10 @@ export class DiceTable extends DurableObject {
     return this.s.seats.findIndex((p) => p?.name === name);
   }
 
+  isSeated(name) {
+    return this.seatOf(name) >= 0;
+  }
+
   // The next taken seat to the right.
   rightOf(from, skip = () => false) {
     for (let step = 1; step <= DICE_SEATS; step++) {

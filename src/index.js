@@ -215,6 +215,18 @@ export class Accounts extends DurableObject {
     return { ok: true };
   }
 
+  // Removes the login, sessions, bankroll and weekly wins. The House total is one
+  // weekly sum, not kept per player, so it does not change.
+  deleteAccount(name) {
+    const key = name.toLowerCase();
+    if (key === "house" || key === OWNER) return { error: "That account cannot be deleted." };
+    if (!this.find(key)) return { error: "No such account." };
+    this.sql.exec("DELETE FROM sessions WHERE name_key = ?", key);
+    this.sql.exec("DELETE FROM weekly_wins WHERE name_key = ?", key);
+    this.sql.exec("DELETE FROM users WHERE name_key = ?", key);
+    return { ok: true };
+  }
+
   logout(token) {
     this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
   }
@@ -295,6 +307,22 @@ export default {
       if (!Number.isInteger(amount) || amount < 0 || amount > MAX_BANKROLL) return json({ error: "Enter a whole number." }, 400);
       const result = await accounts.setBankroll(String(change.name), amount);
       return result.error ? json({ error: result.error }, 404) : json(result);
+    }
+
+    if (pathname === "/api/admin/delete") {
+      const user = token && (await accounts.whoami(token));
+      if (!isOwner(user)) return json({ error: "Not found." }, 404);
+      const name = String((await request.json().catch(() => null))?.name ?? "");
+      const at = (binding, id) => binding.get(binding.idFromName(id));
+      const roulette = at(env.ROULETTE, "roulette");
+      // A seated player may have chips in a hand that is still being played.
+      const tables = [at(env.TABLES, "blackjack"), at(env.TABLES, "vip"), at(env.DICE, "dice"), roulette];
+      const seated = await Promise.all(tables.map((table) => table.isSeated(name)));
+      if (seated.includes(true)) return json({ error: `${name} is at a table. Try again after they leave.` }, 409);
+      const result = await accounts.deleteAccount(name);
+      if (result.error) return json({ error: result.error }, 404);
+      await roulette.forget(name);
+      return json(result);
     }
 
     if (pathname !== "/api/login" && pathname !== "/api/signup") return json({ error: "Not found." }, 404);
