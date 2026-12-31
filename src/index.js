@@ -69,21 +69,24 @@ export class Accounts extends DurableObject {
     add("bankroll", START_BANKROLL);
     add("in_play", 0); // chips currently bet; already taken out of bankroll
     add("week", 0);
+    add("played", 0); // 1 once the player finishes a bet this week
   }
 
   // Runs on the first request of a new week. Games must call this before changing a bankroll.
   resetIfNewWeek() {
     const week = weekNumber();
-    // Save who won the finished week before bankrolls are wiped. Only a profit can win,
-    // the house cannot, and players tied for first each get the win.
+    // Save who won the finished week before bankrolls are wiped: the top real player,
+    // even if the house finished above them or they are down on the week. The house never wins.
+    // Accounts that did not play are skipped. Players tied for first each get the win.
     this.sql.exec(`
       INSERT OR IGNORE INTO weekly_wins (week, name_key, profit)
       SELECT week, name_key, profit FROM (
         SELECT week, name_key, bankroll + in_play - ? AS profit,
           MAX(bankroll + in_play - ?) OVER (PARTITION BY week) AS best
-        FROM users WHERE week != ? AND week != 0 AND name_key != 'house')
-      WHERE profit = best AND profit > 0`, START_BANKROLL, START_BANKROLL, week);
-    this.sql.exec("UPDATE users SET bankroll = ?, in_play = 0, week = ? WHERE week != ?", START_BANKROLL, week, week);
+        FROM users WHERE week != ? AND week != 0 AND name_key != 'house'
+          AND (played = 1 OR bankroll + in_play != ?))
+      WHERE profit = best`, START_BANKROLL, START_BANKROLL, week, START_BANKROLL);
+    this.sql.exec("UPDATE users SET bankroll = ?, in_play = 0, played = 0, week = ? WHERE week != ?", START_BANKROLL, week, week);
   }
 
   account(name) {
@@ -107,6 +110,8 @@ export class Accounts extends DurableObject {
     if (week !== weekNumber()) return { bankroll: user.bankroll };
     this.sql.exec("UPDATE users SET bankroll = bankroll + ?, in_play = in_play - ? WHERE name_key = ?",
       back, stake, user.name_key);
+    // A returned bet is not play. Dice bets have no house side, so they show up as a win or loss.
+    if (played || back !== stake) this.sql.exec("UPDATE users SET played = 1 WHERE name_key = ?", user.name_key);
     if (played) {
       this.sql.exec("INSERT INTO house VALUES (?, ?) ON CONFLICT(week) DO UPDATE SET profit = profit + excluded.profit",
         week, stake - back);
